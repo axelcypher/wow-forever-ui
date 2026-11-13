@@ -1,5 +1,5 @@
 {
-  "_comment": "Fremde Addons fuer das private Bundle (tools/bundle.ps1). source=github: neuestes GitHub-Release wird geladen. source=manual: Zip selbst (z. B. von CurseForge) nach bundle/manual/ legen. source=included: steckt im Zip eines anderen Eintrags. folder = Hauptordner unter Interface\\AddOns. onlyForever: Zusatzordner ohne Forever-TOC weglassen. Liste auch in ForeverUI/Core/AddonList.lua pflegen.",
+  "_comment": "Fremde Addons fuer das private Bundle (tools/bundle.ps1). source=github: neuestes GitHub-Release wird geladen. source=manual: Zip selbst (z. B. von CurseForge) nach bundle/manual/ legen. source=included: steckt im Zip eines anderen Eintrags. folder = Hauptordner unter Interface\\AddOns, extraFolders = weitere Ordner desselben Addons (fuer -ImportFrom). onlyForever: Zusatzordner ohne Forever-TOC weglassen. Liste auch in ForeverUI/Core/AddonList.lua pflegen.",
   "addons": [
     { "title": "BigWigs", "folder": "BigWigs", "source": "github", "repo": "BigWigsMods/BigWigs", "onlyForever": true },
     { "title": "LittleWigs", "folder": "LittleWigs", "source": "github", "repo": "BigWigsMods/LittleWigs", "onlyForever": true },
@@ -16,12 +16,12 @@
     { "title": "Syndicator", "folder": "Syndicator", "source": "manual", "url": "https://www.curseforge.com/wow/addons/syndicator" },
     { "title": "BugGrabber", "folder": "!BugGrabber", "source": "manual", "url": "https://www.curseforge.com/wow/addons/bug-grabber" },
     { "title": "DynamicCam", "folder": "DynamicCam", "source": "manual", "url": "https://www.curseforge.com/wow/addons/dynamiccam" },
-    { "title": "Scrap", "folder": "Scrap", "source": "manual", "url": "https://www.curseforge.com/wow/addons/scrap" },
+    { "title": "Scrap", "folder": "Scrap", "extraFolders": ["Scrap_Config", "Scrap_Merchant"], "source": "manual", "url": "https://www.curseforge.com/wow/addons/scrap" },
     { "title": "Prat 3.0", "folder": "Prat-3.0", "source": "manual", "url": "https://www.curseforge.com/wow/addons/prat-3-0" },
     { "title": "WIM", "folder": "WIM", "source": "manual", "url": "" },
     { "title": "Speedy AutoLoot", "folder": "SpeedyAutoLoot", "source": "manual", "url": "" },
     { "title": "GlowingBars", "folder": "GlowingBars", "source": "manual", "url": "https://www.curseforge.com/wow/addons/glowing-bars" },
     { "title": "HealKit: Healing Frames", "folder": "HealKit", "source": "manual", "url": "https://www.curseforge.com/wow/addons/healkit" },
-    { "title": "DungeonJournal", "folder": "ForeverDungeonJournal", "source": "manual", "url": "" }
+    { "title": "DungeonJournal", "folder": "ForeverDungeonJournal", "source": "manual", "url": "https://www.curseforge.com/wow/addons/dungeonjournal" }
   ]
 }

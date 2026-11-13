@@ -19,13 +19,20 @@
 .PARAMETER Offline
   Laedt nichts herunter, nutzt nur bereits zwischengespeicherte Release-Zips.
 
+.PARAMETER ImportFrom
+  Optional: AddOns-Ordner einer bestehenden Installation. Fuer jedes "manual"-Addon, fuer das noch
+  kein bundle\manual\<Ordner>.zip existiert, wird der installierte Stand (Ordner plus extraFolders)
+  als Zip nach bundle\manual\ uebernommen. Der Ordner selbst wird dabei nur gelesen.
+
 .EXAMPLE
   .\tools\bundle.ps1
   .\tools\bundle.ps1 -AddOnsPath "<WoW-Ordner>\_forever_\Interface\AddOns"
+  .\tools\bundle.ps1 -ImportFrom "<WoW-Ordner>\_forever_\Interface\AddOns"
 #>
 param(
     [string]$AddOnsPath,
-    [switch]$Offline
+    [switch]$Offline,
+    [string]$ImportFrom
 )
 
 $ErrorActionPreference = 'Stop'
@@ -142,6 +149,35 @@ foreach ($dir in $downloads, $extractRoot) { New-Item -ItemType Directory -Force
 foreach ($old in $bundle, $zipPath) { if (Test-Path $old) { Remove-Item $old -Recurse -Force } }
 New-Item -ItemType Directory -Force $bundle | Out-Null
 
+if ($ImportFrom) {
+    if (-not (Test-Path $ImportFrom)) { throw "ImportFrom-Ordner nicht gefunden: $ImportFrom" }
+    Write-Host "Import aus ${ImportFrom}:"
+    $staging = Join-Path $release 'import'
+    New-Item -ItemType Directory -Force $manualDir | Out-Null
+    foreach ($addon in $manifest.addons | Where-Object { $_.source -eq 'manual' }) {
+        $zip = Join-Path $manualDir "$($addon.folder).zip"
+        if (Test-Path -LiteralPath $zip) {
+            Write-Host "  --  $($addon.title) (Zip liegt schon in bundle\manual)"
+            continue
+        }
+        $folders = @($addon.folder) + @($addon.extraFolders | Where-Object { $_ })
+        $missingFolders = @($folders | Where-Object { -not (Test-Path -LiteralPath (Join-Path $ImportFrom $_)) })
+        if ($missingFolders.Count -gt 0) {
+            $warnings.Add("Import $($addon.title): nicht installiert ($($missingFolders -join ', ')).")
+            Write-Host "  !!  $($addon.title)"
+            continue
+        }
+        if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }
+        New-Item -ItemType Directory -Force $staging | Out-Null
+        foreach ($folder in $folders) {
+            Copy-Item -LiteralPath (Join-Path $ImportFrom $folder) (Join-Path $staging $folder) -Recurse
+        }
+        [IO.Compression.ZipFile]::CreateFromDirectory($staging, $zip)
+        Write-Host "  ok  $($addon.title)"
+    }
+    if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }
+}
+
 Write-Host 'GitHub-Releases:'
 foreach ($addon in $manifest.addons | Where-Object { $_.source -eq 'github' }) {
     try {
@@ -221,6 +257,17 @@ if ($notForever.Count -gt 0) {
     Write-Host ''
     Write-Host 'Nicht fuer WoW Forever (Interface 160xx) markiert, laufen evtl. nur mit "Veraltete AddOns laden":' -ForegroundColor Yellow
     Write-Host ('  ' + ($notForever -join ', '))
+}
+if ($AddOnsPath) {
+    $inBundle = @{}
+    foreach ($dir in Get-ChildItem $bundle -Directory) { $inBundle[$dir.Name] = $true }
+    $others = @(Get-ChildItem $AddOnsPath -Directory | Where-Object { -not $inBundle.ContainsKey($_.Name) } |
+        ForEach-Object { $_.Name })
+    if ($others.Count -gt 0) {
+        Write-Host ''
+        Write-Host "Im AddOns-Ordner, aber nicht im Bundle ($($others.Count)) - Reste alter Installationen oder andere Addons:" -ForegroundColor Yellow
+        Write-Host ('  ' + ($others -join ', '))
+    }
 }
 if ($warnings.Count -gt 0) {
     Write-Host ''

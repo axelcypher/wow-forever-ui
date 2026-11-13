@@ -59,7 +59,8 @@ nicht veröffentlicht.** Es entsteht nur lokal unter `.release/`; die fremden Zi
 
 1. Einmalig die Libs holen: `bash tools/fetch-libs.sh`
 2. Die Addons mit `"source": "manual"` von CurseForge laden und die Zips unverändert nach
-   `bundle/manual/` legen. Das Skript sagt am Ende, welche noch fehlen.
+   `bundle/manual/` legen. Das Skript sagt am Ende, welche noch fehlen. Sind die Addons schon
+   installiert, übernimmt `-ImportFrom "<AddOns-Ordner>"` deren aktuellen Stand als Zips.
 3. Bundle bauen und optional direkt installieren (PowerShell):
 
    ```powershell
