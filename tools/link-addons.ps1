@@ -17,7 +17,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$addons = @('ForeverUI', 'ForeverUI_Options', 'ForeverUI_Skins')
+$addons = @('ForeverUI', 'ForeverUI_Options', 'ForeverUI_Skins', 'ForeverUI_Fader', 'ForeverUI_Extras')
 
 if (-not (Test-Path $AddOnsPath)) {
     throw "AddOns-Ordner nicht gefunden: $AddOnsPath"

@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: |cff3fc7ebForever|r UI |cff999999Extras|r
+## Notes: Adds new elements to the existing UI.
+## Notes-deDE: Ergänzt die bestehende Oberfläche um neue Elemente.
+## Version: @project-version@
+## Dependencies: ForeverUI
+## Group: ForeverUI
+
+Extras.lua
+Features\MicroButton.lua

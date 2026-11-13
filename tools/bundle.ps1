@@ -5,7 +5,7 @@
 .DESCRIPTION
   - source "github": laedt das neueste Release-Zip des Repos (zwischengespeichert in .release/downloads)
   - source "manual": nimmt alle Zips aus bundle/manual/ (z. B. von CurseForge geladen)
-  - kopiert ForeverUI, ForeverUI_Options und ForeverUI_Skins dazu (vorher tools/fetch-libs.sh)
+  - kopiert die Suite-Addons (ForeverUI*) dazu (vorher tools/fetch-libs.sh)
   - prueft, ob jedes Addon aus der Liste da ist und ob seine TOC fuer WoW Forever (Interface 160xx) markiert ist
   - Ergebnis: .release/bundle/ (Ordner) und .release/ForeverUI-Bundle.zip
 
@@ -40,7 +40,7 @@ $extractRoot = Join-Path $release 'extract'
 $bundle = Join-Path $release 'bundle'
 $zipPath = Join-Path $release 'ForeverUI-Bundle.zip'
 $manualDir = Join-Path $root 'bundle\manual'
-$suiteAddons = @('ForeverUI', 'ForeverUI_Options', 'ForeverUI_Skins')
+$suiteAddons = @('ForeverUI', 'ForeverUI_Options', 'ForeverUI_Skins', 'ForeverUI_Fader', 'ForeverUI_Extras')
 
 $manifest = Get-Content -Raw -Encoding UTF8 (Join-Path $root 'bundle\addons.json') | ConvertFrom-Json
 $warnings = New-Object System.Collections.Generic.List[string]

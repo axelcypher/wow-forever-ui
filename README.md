@@ -11,9 +11,12 @@ beliebte Addons wie BigWigs einspielt.
 | `ForeverUI/` | Kern: Datenbank (AceDB), Modulsystem, Installer, Profile für fremde Addons, Liste der unterstützten Addons |
 | `ForeverUI_Options/` | Optionsfenster (AceConfig), `LoadOnDemand`, lädt erst bei `/fui` |
 | `ForeverUI_Skins/` | Modul „Skins“: passt fremde Addons optisch an, wenn sie geladen sind |
+| `ForeverUI_Fader/` | Modul „Fader“: blendet Blizzard- und Addon-Fenster je nach Situation weich ein und aus |
+| `ForeverUI_Extras/` | Modul „Extras“: ergänzt bestehende UI-Elemente, z. B. einen Optionen-Knopf im Mikromenü |
+| `bundle/` | Liste der fremden Addons für das private Bundle (nicht im Paket) |
 | `tools/` | Hilfsskripte für die Entwicklung (nicht im Paket) |
 
-Alle drei Addons landen beim Paketieren als eigene Ordner in **einer** Zip
+Alle Suite-Addons landen beim Paketieren als eigene Ordner in **einer** Zip
 (`move-folders` in `.pkgmeta`). Die Unter-Addons tragen `## Group: ForeverUI` und
 erscheinen in der Addon-Liste eingerückt unter dem Kern.
 
@@ -28,6 +31,24 @@ private Bundle (siehe unten). In der Suite selbst gilt:
 - **Profile** (`ForeverUI/Profiles/Addons/<Addon>.lua`) spielt der Installer über die
   Import-Schnittstelle des jeweiligen Addons ein, aber nur, wenn es installiert ist.
 - **Skins** (`ForeverUI_Skins/Addons/<Addon>.lua`) greifen ebenfalls nur bei geladenen Addons.
+
+## Fader
+
+Ein Element ist ein Frame mit globalem Namen, egal ob von Blizzard oder einem Addon. Elemente
+legst du in den Optionen an: per „Frame mit der Maus wählen“ (Maus über das Fenster, Enter;
+Pfeil hoch/runter wechselt zum übergeordneten Frame), aus einer Liste häufiger Frames oder
+per Namen (`/fstack` zeigt Namen).
+
+Jedes Element hat eine Standard-Deckkraft und eine geordnete Liste von Regeln; die erste
+zutreffende Regel bestimmt die Deckkraft. Bedingungen: Kampf, Ruhezone, Gebietstyp (offene
+Welt, Dungeon, Schlachtzug, Schlachtfeld, Arena, Szenario), Gebiets- und Teilgebietsname,
+in Gebäuden, Reittier, Fliegen, Schwimmen, Bewegung, Gruppe, Schlachtzugsgruppe, Ziel,
+tot/Geist, Fahrzeug, Tarnung, AFK, Maus über dem Element, Haustierkampf. Jede Regel lässt
+sich umkehren („wenn nicht …“). Weitere Bedingungen meldet man mit
+`Fader:RegisterCondition` in `ForeverUI_Fader/Conditions.lua` an.
+
+Der Fader ändert nur die Deckkraft (auch im Kampf erlaubt); ausgeblendete Elemente bleiben
+anklickbar.
 
 ## Privates Bundle (Suite + fremde Addons)
 

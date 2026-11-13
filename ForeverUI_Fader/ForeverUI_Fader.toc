@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: |cff3fc7ebForever|r UI |cff999999Fader|r
+## Notes: Fades UI elements in and out depending on the situation.
+## Notes-deDE: Blendet UI-Elemente je nach Situation weich ein und aus.
+## Version: @project-version@
+## Dependencies: ForeverUI
+## Group: ForeverUI
+
+Fader.lua
+Conditions.lua
+FaderOptions.lua
