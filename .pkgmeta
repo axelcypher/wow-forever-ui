@@ -1,0 +1,30 @@
+package-as: ForeverUI
+
+# Bibliotheken werden beim Paketieren geholt, nicht ins Repo eingecheckt.
+# Jedes Addon bringt die Libs mit, die es selbst braucht; LibStub lädt zur Laufzeit
+# jeweils nur die neueste Version. Bei Änderungen auch tools/fetch-libs.sh anpassen.
+externals:
+  ForeverUI/Libs/Ace3:
+    url: https://github.com/WoWUIDev/Ace3
+    tag: latest
+  ForeverUI_Options/Libs/Ace3:
+    url: https://github.com/WoWUIDev/Ace3
+    tag: latest
+
+# Alle Addons der Suite landen als eigene Ordner in einer gemeinsamen Zip.
+move-folders:
+  ForeverUI/ForeverUI: ForeverUI
+  ForeverUI/ForeverUI_Options: ForeverUI_Options
+  ForeverUI/ForeverUI_Skins: ForeverUI_Skins
+
+ignore:
+  - .github
+  - .gitignore
+  - tools
+  - bundle
+  - README.md
+  - CHANGELOG.md
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown

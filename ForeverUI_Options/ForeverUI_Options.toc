@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: |cff3fc7ebForever|r UI |cff999999Options|r
+## Notes: Options window for Forever UI. Loaded on demand.
+## Notes-deDE: Optionsfenster für Forever UI. Wird erst bei Bedarf geladen.
+## Version: @project-version@
+## Dependencies: ForeverUI
+## LoadOnDemand: 1
+## Group: ForeverUI
+
+Libs\Ace3\LibStub\LibStub.lua
+Libs\Ace3\CallbackHandler-1.0\CallbackHandler-1.0.xml
+Libs\Ace3\AceGUI-3.0\AceGUI-3.0.xml
+Libs\Ace3\AceConfig-3.0\AceConfig-3.0.xml
+Libs\Ace3\AceDBOptions-3.0\AceDBOptions-3.0.xml
+
+Options.lua

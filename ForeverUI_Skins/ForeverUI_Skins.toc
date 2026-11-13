@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: |cff3fc7ebForever|r UI |cff999999Skins|r
+## Notes: Adjusts the look of other addons to match Forever UI.
+## Notes-deDE: Passt das Aussehen anderer Addons an Forever UI an.
+## Version: @project-version@
+## Dependencies: ForeverUI
+## OptionalDeps: Auctionator
+## Group: ForeverUI
+
+Skins.lua
+
+Addons\Auctionator.lua
