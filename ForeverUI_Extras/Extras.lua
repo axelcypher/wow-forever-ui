@@ -8,10 +8,11 @@ local L = FUI.L
 	Jede Ergänzung ist ein Feature in einer eigenen Datei unter Features/ und lässt sich
 	in den Optionen einzeln an- und ausschalten:
 
-		ns.Extras:RegisterFeature("microButton", {
+		ns.Extras:RegisterFeature("optionsMicroButton", {
 			name = "...",                 -- Anzeigename
 			desc = "...",                 -- Tooltip
 			default = true,               -- standardmäßig an?
+			isAvailable = nil,            -- optional: false, wenn z. B. das zugehörige Addon fehlt
 			enable = function() end,      -- Feature einschalten (mehrfacher Aufruf muss gehen)
 			disable = function() end,     -- Feature ausschalten
 		})
@@ -40,6 +41,10 @@ function Extras:IsFeatureEnabled(key)
 	return value
 end
 
+local function IsAvailable(def)
+	return not def.isAvailable or def.isAvailable()
+end
+
 local function Run(def, method)
 	local ok, err = pcall(def[method])
 	if not ok then
@@ -50,7 +55,7 @@ end
 function Extras:ApplyFeatures()
 	for _, key in ipairs(featureOrder) do
 		local def = features[key]
-		if self:IsEnabled() and self:IsFeatureEnabled(key) then
+		if self:IsEnabled() and self:IsFeatureEnabled(key) and IsAvailable(def) then
 			Run(def, "enable")
 		else
 			Run(def, "disable")
@@ -91,8 +96,12 @@ function Extras:GetOptions()
 			type = "toggle",
 			order = index,
 			width = "full",
-			name = def.name,
+			name = function()
+				if IsAvailable(def) then return def.name end
+				return def.name .. " |cff999999(" .. L["addon not installed"] .. ")|r"
+			end,
 			desc = def.desc,
+			disabled = function() return not IsAvailable(def) end,
 			get = function() return self:IsFeatureEnabled(key) end,
 			set = function(_, value) self:SetFeatureEnabled(key, value) end,
 		}

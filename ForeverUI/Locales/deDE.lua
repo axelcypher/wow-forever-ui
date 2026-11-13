@@ -106,3 +106,7 @@ L["Adds new elements to the existing UI."] = "Ergänzt die bestehende Oberfläch
 L["Micro menu button"] = "Knopf im Mikromenü"
 L["Adds a button to the micro menu that opens the Forever UI options."] = "Fügt dem Mikromenü einen Knopf hinzu, der die Forever-UI-Optionen öffnet."
 L["Open the Forever UI options."] = "Öffnet die Forever-UI-Optionen."
+L["DungeonJournal button"] = "Knopf für DungeonJournal"
+L["Adds a button to the micro menu that opens DungeonJournal."] = "Fügt dem Mikromenü einen Knopf hinzu, der DungeonJournal öffnet."
+L["Open the dungeon journal."] = "Öffnet das Dungeon-Journal."
+L["addon not installed"] = "Addon nicht installiert"

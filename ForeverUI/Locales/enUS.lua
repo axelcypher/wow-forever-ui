@@ -105,3 +105,7 @@ L["Adds new elements to the existing UI."] = true
 L["Micro menu button"] = true
 L["Adds a button to the micro menu that opens the Forever UI options."] = true
 L["Open the Forever UI options."] = true
+L["DungeonJournal button"] = true
+L["Adds a button to the micro menu that opens DungeonJournal."] = true
+L["Open the dungeon journal."] = true
+L["addon not installed"] = true

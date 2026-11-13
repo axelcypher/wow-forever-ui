@@ -4,7 +4,11 @@
 ## Notes-deDE: Ergänzt die bestehende Oberfläche um neue Elemente.
 ## Version: @project-version@
 ## Dependencies: ForeverUI
+## OptionalDeps: ForeverDungeonJournal
 ## Group: ForeverUI
 
 Extras.lua
-Features\MicroButton.lua
+MicroButtons.lua
+
+Features\DungeonJournalButton.lua
+Features\OptionsButton.lua
