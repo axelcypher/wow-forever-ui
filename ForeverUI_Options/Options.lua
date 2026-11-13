@@ -76,10 +76,29 @@ local function AddonProfileArgs()
 	return args
 end
 
+-- Module mit eigener GetOptions()-Funktion bekommen einen eigenen Reiter "module_<Name>"
+local function AddModuleTabs(args)
+	local order = 10
+	for name, module in FUI:IterateModules() do
+		if type(module.GetOptions) == "function" then
+			order = order + 1
+			local ok, group = pcall(module.GetOptions, module)
+			if ok and type(group) == "table" then
+				group.order = order
+				group.name = group.name or module.title or name
+				group.disabled = function() return not module:IsEnabled() end
+				args["module_" .. name] = group
+			elseif not ok then
+				geterrorhandler()(group)
+			end
+		end
+	end
+end
+
 -- Als Funktion registriert, damit Module und Profile aus später geladenen
 -- Suite-Addons beim nächsten Öffnen automatisch auftauchen.
 local function GetOptions()
-	return {
+	local options = {
 		type = "group",
 		name = "Forever UI",
 		childGroups = "tab",
@@ -112,6 +131,8 @@ local function GetOptions()
 			profiles = dbProfilesOptions,
 		},
 	}
+	AddModuleTabs(options.args)
+	return options
 end
 
 AceConfig:RegisterOptionsTable(APP, GetOptions)
