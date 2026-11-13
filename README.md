@@ -135,7 +135,5 @@ Zip und hängt sie an ein GitHub-Release. Für CurseForge und Wago zusätzlich
 
 ## Offen
 
-- Ordnernamen von GlowingBars, HealKit, Speedy AutoLoot und WIM prüfen, sobald deren Zips in
-  `bundle/manual/` liegen (das Skript meldet Abweichungen als „fehlt“).
 - Exportstrings für die Profile hinterlegen. Bisher gibt es nur die BigWigs-Vorlage, noch ohne Profil.
 - Lizenz für das Projekt festlegen (`LICENSE.md`).

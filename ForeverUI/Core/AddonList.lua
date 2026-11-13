@@ -9,7 +9,7 @@ local FUI = ns.FUI
 	greifen nur bei installierten Addons.
 
 	folder = Ordnername unter Interface\AddOns (für C_AddOns.IsAddOnLoaded).
-	Einträge mit "TODO: Ordnername prüfen" sind noch nicht am echten Addon bestätigt.
+	Alle Ordnernamen sind an einer echten Forever-Installation bestätigt.
 ]]
 FUI.supportedAddons = {
 	{ title = "Auctionator", folder = "Auctionator" },
@@ -19,9 +19,9 @@ FUI.supportedAddons = {
 	{ title = "BugSack", folder = "BugSack" },
 	{ title = "DungeonJournal", folder = "ForeverDungeonJournal" },
 	{ title = "DynamicCam", folder = "DynamicCam" },
-	{ title = "GlowingBars", folder = "GlowingBars" }, -- TODO: Ordnername prüfen
+	{ title = "GlowingBars", folder = "GlowingBars" },
 	{ title = "HandyNotes", folder = "HandyNotes" },
-	{ title = "HealKit: Healing Frames", folder = "HealKit" }, -- TODO: Ordnername prüfen
+	{ title = "HealKit: Healing Frames", folder = "HealKit" },
 	{ title = "Immersion", folder = "Immersion" },
 	{ title = "LittleWigs", folder = "LittleWigs" },
 	{ title = "LittleWigs Forever", folder = "LittleWigs_Forever" }, -- steckt in der LittleWigs-Zip
