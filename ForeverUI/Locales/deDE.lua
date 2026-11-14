@@ -129,3 +129,10 @@ L["Show cast time"] = "Zauberzeit anzeigen"
 L["Main status bar"] = "Hauptleiste"
 L["Secondary status bar"] = "Zusatzleiste"
 
+-- Schadensmeter (ForeverUI_DamageMeter)
+L["Damage meter"] = "Schadensmeter"
+L["Adjusts the layout of Blizzard's damage meter: header below the bars, list grows upward."] = "Passt Blizzards Schadensmeter an: Kopfzeile unter den Balken, Liste wächst nach oben."
+L["Blizzard's damage meter is not loaded or turned off."] = "Blizzards Schadensmeter ist nicht geladen oder ausgeschaltet."
+L["Header below the bars"] = "Kopfzeile unter den Balken"
+L["Grow upward"] = "Nach oben wachsen"
+L["The bars stack from the bottom, the list grows upward. The height adapts outside of combat to the group size."] = "Die Balken stapeln sich von unten, die Liste wächst nach oben. Die Höhe passt sich außerhalb des Kampfes an die Gruppengröße an."

@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: |cff3fc7ebForever|r UI |cff999999Damage Meter|r
+## Notes: Adjusts the layout of Blizzard's damage meter: header below the bars, list grows upward.
+## Notes-deDE: Passt Blizzards Schadensmeter an: Kopfzeile unter den Balken, Liste wächst nach oben.
+## Version: @project-version@
+## Dependencies: ForeverUI
+## OptionalDeps: Blizzard_DamageMeter
+## Group: ForeverUI
+
+DamageMeter.lua

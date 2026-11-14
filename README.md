@@ -14,6 +14,7 @@ beliebte Addons wie BigWigs einspielt.
 | `ForeverUI_Fader/` | Modul „Fader“: blendet Blizzard- und Addon-Fenster je nach Situation weich ein und aus |
 | `ForeverUI_Extras/` | Modul „Extras“: ergänzt bestehende UI-Elemente, z. B. Mikromenü-Knöpfe für die Optionen und DungeonJournal |
 | `ForeverUI_Bars/` | Modul „Leisten“: 1:1-Kopien von Erfahrungs-, Zusatz- und Zauberleiste, frei verschiebbar |
+| `ForeverUI_DamageMeter/` | Modul „Schadensmeter“: Kopfzeile unter den Balken, Liste wächst nach oben |
 | `tools/` | Hilfsskripte für die Entwicklung (nicht im Paket) |
 
 Alle Suite-Addons landen beim Paketieren als eigene Ordner in **einer** Zip
@@ -65,6 +66,13 @@ und mit dem Fader ausblenden.
   Original erst nach `/reload` zurück.
 - Noch nicht übernommen: Gewinn-/Levelaufstieg-Animationen, Partikeleffekte der Zauberleiste
   und die Stufen aufladbarer Zauber.
+
+## Schadensmeter
+
+`ForeverUI_DamageMeter` verschiebt in Blizzards eingebautem Schadensmeter die Kopfzeile an den
+unteren Rand und lässt die Balkenliste von unten nach oben wachsen. Es setzt nur Anker und
+ändert die Höhe der Liste nur außerhalb des Kampfes (die Meter-Werte sind im Kampf geschützt).
+Im Kampf behält die Liste ihre Höhe; reicht sie nicht, lässt sie sich scrollen.
 
 ## Befehle im Spiel
 

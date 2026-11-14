@@ -128,3 +128,10 @@ L["Show cast time"] = true
 L["Main status bar"] = true
 L["Secondary status bar"] = true
 
+-- Damage meter (ForeverUI_DamageMeter)
+L["Damage meter"] = true
+L["Adjusts the layout of Blizzard's damage meter: header below the bars, list grows upward."] = true
+L["Blizzard's damage meter is not loaded or turned off."] = true
+L["Header below the bars"] = true
+L["Grow upward"] = true
+L["The bars stack from the bottom, the list grows upward. The height adapts outside of combat to the group size."] = true
