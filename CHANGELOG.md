@@ -11,3 +11,4 @@
 - Optionen: Module mit eigener `GetOptions()` bekommen einen eigenen Reiter
 - Leisten: 1:1-Kopien von Erfahrungs-, Zusatz- und Zauberleiste, frei verschiebbar
 - Schadensmeter: Kopfzeile unter den Balken, Liste wächst nach oben
+- Leisten: bereits sichtbare Blizzard-Leisten werden beim Laden versteckt

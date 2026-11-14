@@ -50,13 +50,42 @@ hiddenParent:Hide()
 local blizzardHidden = {}
 
 -- Erfahrungs- und Zusatzleiste: Der Manager bekommt keine Ereignisse mehr und blendet
--- seine (anfangs versteckten) Container daher nie ein. Die Aktionsleisten rücken nach,
--- weil Blizzard dafür IsShown() der Container prüft. Kein SetParent/Hide: Beides
--- würde Blizzards Layout-Code für die unteren Leisten aus Addon-Code anstoßen.
+-- seine Container daher nicht mehr ein. Blizzard zeigt sie aber schon an, bevor dieses
+-- Addon lädt (Ereignisse beim Einloggen). Deshalb werden bereits sichtbare Container
+-- einmalig versteckt, nur außerhalb des Kampfes und nicht im Edit Mode. Kein Hook auf
+-- OnShow: Der liefe mitten in Blizzards Layout-Code für die Aktionsleisten.
+local function HideShownStatusContainers()
+	if InCombatLockdown() then return end
+	if EditModeManagerFrame and EditModeManagerFrame.IsEditModeActive and EditModeManagerFrame:IsEditModeActive() then
+		return
+	end
+	for _, container in ipairs({ _G.MainStatusTrackingBarContainer, _G.SecondaryStatusTrackingBarContainer }) do
+		if container and container:IsShown() then
+			container:Hide()
+		end
+	end
+end
+
 local function HideBlizzardStatusBars()
 	if blizzardHidden.status or not StatusTrackingBarManager then return end
 	blizzardHidden.status = true
 	StatusTrackingBarManager:UnregisterAllEvents()
+	HideShownStatusContainers()
+end
+
+-- Nachkontrolle nach dem Betreten der Welt und nach dem Edit Mode
+local checkFrame = CreateFrame("Frame")
+checkFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+checkFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+checkFrame:SetScript("OnEvent", function()
+	if not blizzardHidden.status then return end
+	C_Timer.After(0, HideShownStatusContainers)
+	C_Timer.After(2, HideShownStatusContainers)
+end)
+if EventRegistry and EventRegistry.RegisterCallback then
+	EventRegistry:RegisterCallback("EditMode.Exit", function()
+		if blizzardHidden.status then C_Timer.After(0, HideShownStatusContainers) end
+	end, checkFrame)
 end
 
 -- Zauberleiste: keine Ereignisse mehr und an einen versteckten Elternframe hängen.
