@@ -20,6 +20,17 @@ local installer
 local profileRows = {}
 local addonLabels = {}
 
+StaticPopupDialogs["FOREVERUI_RELOAD"] = {
+	text = L["The preset was applied. Reload the UI now to activate it?"],
+	button1 = L["Reload UI"],
+	button2 = LATER or CANCEL,
+	OnAccept = ReloadUI,
+	timeout = 0,
+	whileDead = true,
+	hideOnEscape = true,
+	preferredIndex = 3,
+}
+
 local function CreateHeader(parent, text)
 	local header = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 	header:SetJustifyH("LEFT")
@@ -70,6 +81,29 @@ local function Layout()
 
 	installer.intro:SetPoint("TOPLEFT", PADDING, y)
 	y = y - installer.intro:GetStringHeight() - 16
+
+	-- 0. Voreinstellung aus dem Admin-Addon (Suite, Edit-Mode-Layout, fremde Addons)
+	local preset = FUI.preset
+	installer.presetHeader:SetShown(preset ~= nil)
+	installer.presetRow:SetShown(preset ~= nil)
+	if preset then
+		installer.presetHeader:SetPoint("TOPLEFT", PADDING, y)
+		y = y - 24
+		local addonCount = 0
+		for _ in pairs(preset.addons or {}) do addonCount = addonCount + 1 end
+		local parts = {}
+		if preset.suite then table.insert(parts, L["Suite"]) end
+		if preset.editMode then table.insert(parts, L["Edit Mode layout"]) end
+		if addonCount > 0 then table.insert(parts, L["%d addons"]:format(addonCount)) end
+		local row = installer.presetRow
+		row:ClearAllPoints()
+		row:SetPoint("TOPLEFT", PADDING, y)
+		row.label:SetText(table.concat(parts, ", "))
+		row.status:SetText(FUI.db.global.presetApplied
+			and GREEN_FONT_COLOR:WrapTextInColorCode(L["Applied (%s)"]:format(tostring(FUI.db.global.presetApplied)))
+			or L["Ready"])
+		y = y - PROFILE_ROW_HEIGHT - 12
+	end
 
 	-- 1. Addon-Profile
 	installer.profileHeader:SetPoint("TOPLEFT", PADDING, y)
@@ -141,6 +175,26 @@ local function CreateInstaller()
 
 	frame.profileHeader = CreateHeader(frame, L["Addon profiles"])
 	frame.addonHeader = CreateHeader(frame, "")
+
+	-- Zeile für die Voreinstellung
+	frame.presetHeader = CreateHeader(frame, L["Forever UI preset"])
+	local presetRow = CreateFrame("Frame", nil, frame)
+	presetRow:SetSize(WIDTH - 2 * PADDING, PROFILE_ROW_HEIGHT)
+	presetRow.label = presetRow:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	presetRow.label:SetPoint("LEFT")
+	presetRow.button = CreateFrame("Button", nil, presetRow, "UIPanelButtonTemplate")
+	presetRow.button:SetSize(110, 22)
+	presetRow.button:SetPoint("RIGHT")
+	presetRow.button:SetText(L["Apply"])
+	presetRow.button:SetScript("OnClick", function()
+		if FUI:ApplyPreset() then
+			StaticPopup_Show("FOREVERUI_RELOAD")
+			Layout()
+		end
+	end)
+	presetRow.status = presetRow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	presetRow.status:SetPoint("RIGHT", presetRow.button, "LEFT", -10, 0)
+	frame.presetRow = presetRow
 
 	local applyAll = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
 	applyAll:SetSize(140, 24)

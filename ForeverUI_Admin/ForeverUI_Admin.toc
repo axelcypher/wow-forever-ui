@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: |cff3fc7ebForever|r UI |cffff8800Admin|r
+## Notes: Tool for the suite author: captures the initial settings (preset) of Forever UI. Not distributed.
+## Notes-deDE: Werkzeug für den Suite-Autor: erfasst die Voreinstellung von Forever UI. Wird nicht ausgeliefert.
+## Version: @project-version@
+## Dependencies: ForeverUI
+## SavedVariables: ForeverUIAdminDB, ForeverUIAdminPreset
+## Group: ForeverUI
+
+Admin.lua

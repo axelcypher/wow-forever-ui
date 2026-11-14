@@ -13,4 +13,5 @@
 - Schadensmeter: Kopfzeile unter den Balken, Liste wächst nach oben
 - Optionsfenster und Installer im Blizzard-Stil mit Seitenleiste
 - Sichtbarkeit: einfache Auswahl pro Element (immer, nie, Kampf, außerhalb, Mausberührung, eigene Regeln)
+- Admin-Addon und tools/import-preset.ps1: Voreinstellung mit Suite, Edit-Mode-Layout und fremden Addons
 - Leisten: bereits sichtbare Blizzard-Leisten werden beim Laden versteckt

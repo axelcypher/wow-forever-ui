@@ -41,8 +41,46 @@ L["No modules loaded."] = true
 L["Skins"] = true
 L["Adjusts the look of other addons. Turning it off takes effect after a reload."] = true
 
--- Config window
+-- Presets and config window
+L["The preset was applied. Reload the UI now to activate it?"] = true
+L["Suite"] = true
+L["Edit Mode layout"] = true
+L["%d addons"] = true
+L["Forever UI preset"] = true
+L["Invalid Edit Mode layout."] = true
+L["Suite settings applied."] = true
+L["Edit Mode layout applied."] = true
+L["Edit Mode layout could not be applied: %s"] = true
+L["%s settings applied."] = true
 L["Are you sure?"] = true
+
+-- Admin (ForeverUI_Admin)
+L["This addon has no settings to capture."] = true
+L["profile"] = true
+L["saved variables"] = true
+L["Preset captured. Reload the UI to save it, then run tools/import-preset.ps1."] = true
+L["Nothing captured yet."] = true
+L["Last captured: %s"] = true
+L["Suite: %s"] = true
+L["Edit Mode layout: %s"] = true
+L["Addons (%d): %s"] = true
+L["Only settings are captured. Large data such as prices, bag contents, chat history, error lists or own notes stays out."] = true
+L["Overview"] = true
+L["ADMIN_WORKFLOW"] = "1. Set everything up in the game: suite options and the positions of the suite elements, Blizzard elements in Edit Mode, windows and options of the other addons.\n2. Click 'Capture and reload'. The preset is stored in the saved variables of this addon.\n3. In the repository run tools/import-preset.ps1. It writes ForeverUI/Presets/Default.lua.\n4. Players apply the preset in the installer of the suite."
+L["Current preset"] = true
+L["Capture now"] = true
+L["Capture and reload"] = true
+L["WoW only writes saved variables when the UI reloads or you log out."] = true
+L["Capture the suite settings"] = true
+L["The active suite profile with all modules, including the positions of the suite elements."] = true
+L["Active profile: %s"] = true
+L["Set up visibility"] = true
+L["Lock bars"] = true
+L["Blizzard layout"] = true
+L["Capture the Edit Mode layout"] = true
+L["Active layout: %s"] = true
+L["ADMIN_EDITMODE_HOWTO"] = "Positions of Blizzard elements (action bars, unit frames, minimap ...) are set in Edit Mode (Esc > Edit Mode). The active layout is captured. Players get it as the account layout 'Forever UI'."
+L["Addons"] = true
 
 -- Visibility (ForeverUI_Fader)
 L["Visibility"] = true

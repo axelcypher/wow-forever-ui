@@ -25,6 +25,7 @@ ignore:
   - .github
   - .gitignore
   - tools
+  - ForeverUI_Admin
   - README.md
   - CHANGELOG.md
 

@@ -8,13 +8,14 @@ beliebte Addons wie BigWigs einspielt.
 
 | Ordner | Zweck |
 |---|---|
-| `ForeverUI/` | Kern: Datenbank (AceDB), Modulsystem, Installer, Profile für fremde Addons, Liste der unterstützten Addons |
+| `ForeverUI/` | Kern: Datenbank (AceDB), Modulsystem, Installer, Voreinstellungen, Oberfläche im Blizzard-Stil, Liste der unterstützten Addons |
 | `ForeverUI_Options/` | Inhalt des Optionsfensters, `LoadOnDemand`, lädt erst bei `/fui` |
 | `ForeverUI_Skins/` | Modul „Skins“: passt fremde Addons optisch an, wenn sie geladen sind |
 | `ForeverUI_Fader/` | Modul „Sichtbarkeit“: blendet Blizzard- und Addon-Fenster je nach Situation weich ein und aus |
 | `ForeverUI_Extras/` | Modul „Extras“: ergänzt bestehende UI-Elemente, z. B. Mikromenü-Knöpfe für die Optionen und DungeonJournal |
 | `ForeverUI_Bars/` | Modul „Leisten“: 1:1-Kopien von Erfahrungs-, Zusatz- und Zauberleiste, frei verschiebbar |
 | `ForeverUI_DamageMeter/` | Modul „Schadensmeter“: Kopfzeile unter den Balken, Liste wächst nach oben |
+| `ForeverUI_Admin/` | Admin-Addon für den Suite-Autor: erfasst die Voreinstellung (nicht im Paket) |
 | `tools/` | Hilfsskripte für die Entwicklung (nicht im Paket) |
 
 Alle Suite-Addons landen beim Paketieren als eigene Ordner in **einer** Zip
@@ -83,10 +84,36 @@ unteren Rand und lässt die Balkenliste von unten nach oben wachsen. Es setzt nu
 ändert die Höhe der Liste nur außerhalb des Kampfes (die Meter-Werte sind im Kampf geschützt).
 Im Kampf behält die Liste ihre Höhe; reicht sie nicht, lässt sie sich scrollen.
 
+## Voreinstellung (Admin-Addon)
+
+Die Voreinstellung legt fest, wie die Suite bei Spielern nach dem Installer aussieht. Sie
+umfasst die Einstellungen der Suite (mit den Positionen der Suite-Elemente), das Edit-Mode-
+Layout (Positionen der Blizzard-Elemente) und Einstellungen fremder Addons (mit deren
+Fensterpositionen). Welche gespeicherten Daten eines Addons als Einstellung gelten, steht unter
+`settings` in `ForeverUI/Core/AddonList.lua`; Preise, Taschen-Inhalte, Chat-Verläufe usw.
+bleiben draußen.
+
+1. Im Spiel alles einstellen, dann `/fuiadmin` > „Erfassen und neu laden“.
+2. Im Repo die Voreinstellung übernehmen (PowerShell):
+
+   ```powershell
+   .\tools\import-preset.ps1 -WoWPath "<WoW-Ordner>\_forever_"
+   ```
+
+   Das schreibt `ForeverUI/Presets/Default.lua`.
+3. Spieler übernehmen sie im Installer (`/fui install`) unter „Forever-UI-Voreinstellung“.
+   Fremde AceDB-Addons (Prat, BigWigs, Masque, HandyNotes, DynamicCam) bekommen dabei ein
+   eigenes Profil „Forever UI“, bei den übrigen wird der Inhalt der Einstellungen ersetzt.
+   Das Edit-Mode-Layout kommt als Konto-Layout „Forever UI“ dazu. Danach die UI neu laden.
+
+Das Admin-Addon `ForeverUI_Admin` ist nur für dich als Autor und steht in `.pkgmeta` unter
+`ignore`, landet also nicht im Paket.
+
 ## Befehle im Spiel
 
 - `/fui` oder `/foreverui`: Optionen öffnen
 - `/fui install`: Installer öffnen (startet beim ersten Login automatisch)
+- `/fuiadmin`: Admin-Addon öffnen (nur mit `ForeverUI_Admin`)
 
 ## Entwicklung
 

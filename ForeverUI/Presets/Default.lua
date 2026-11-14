@@ -1,0 +1,3 @@
+-- Noch keine Voreinstellung erzeugt.
+-- Im Spiel mit dem Admin-Addon (/fuiadmin) erfassen, die UI neu laden und dann
+-- tools/import-preset.ps1 ausführen. Das Skript überschreibt diese Datei.

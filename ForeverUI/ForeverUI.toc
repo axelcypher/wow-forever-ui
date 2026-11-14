@@ -25,7 +25,9 @@ Core\Core.lua
 Core\Modules.lua
 Core\AddonList.lua
 Core\Profiles.lua
+Core\Presets.lua
 Core\Installer.lua
 
+Presets\Default.lua
 
 Profiles\Addons\BigWigs.lua
