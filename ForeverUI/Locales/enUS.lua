@@ -184,4 +184,4 @@ L["Adjusts the layout of Blizzard's damage meter: header below the bars, list gr
 L["Blizzard's damage meter is not loaded or turned off."] = true
 L["Header below the bars"] = true
 L["Grow upward"] = true
-L["The bars stack from the bottom, the list grows upward. The height adapts outside of combat to the group size."] = true
+L["The bars stack from the bottom, the list grows upward with every new entry."] = true

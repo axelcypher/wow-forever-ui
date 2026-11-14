@@ -80,9 +80,11 @@ und mit dem Fader ausblenden.
 ## Schadensmeter
 
 `ForeverUI_DamageMeter` verschiebt in Blizzards eingebautem Schadensmeter die Kopfzeile an den
-unteren Rand und lässt die Balkenliste von unten nach oben wachsen. Es setzt nur Anker und
-ändert die Höhe der Liste nur außerhalb des Kampfes (die Meter-Werte sind im Kampf geschützt).
-Im Kampf behält die Liste ihre Höhe; reicht sie nicht, lässt sie sich scrollen.
+unteren Rand und lässt die Balkenliste von unten nach oben wachsen. Die Liste ist genau so
+hoch wie ihre Einträge (Anzahl x Balkenhöhe + Abstand, aus Blizzards eigenen Gettern) und wird
+nach jedem Refresh des Fensters nachgeführt, auch im Kampf. Gemessen wird dabei nichts, und
+an Blizzards Frames setzt das Modul nur Anker und Höhe (die Meter-Werte sind im Kampf geschützt).
+Passt die Liste nicht mehr ins Fenster, lässt sie sich scrollen.
 
 ## Voreinstellung (Admin-Addon)
 

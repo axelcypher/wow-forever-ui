@@ -13,11 +13,16 @@ local L = FUI.L
 	Aufbau laut Blizzard_DamageMeter (Branch "forever"): Fenster DamageMeterSessionWindow1-3,
 	darin Header, MinimizeContainer.ScrollBox / .ScrollBar / .NotActive.
 
+	Höhe der Liste: Anzahl Einträge x Balkenhöhe + Abstände. Die Zahl kommt aus dem
+	DataProvider der Liste, Balkenhöhe und Abstand aus GetBarHeight/GetBarSpacing des
+	Fensters. Nachgeführt wird nach jedem Refresh des Fensters (hooksecurefunc), also auch
+	wenn mitten im oder nach dem Kampf Einträge dazukommen.
+
 	Regeln gegen Taint (die Meter-Werte sind im Kampf "geheim"):
-	- Nur Anker setzen, nie Blizzard-Methoden zum Aktualisieren aufrufen und keine Felder in
-	  Blizzard-Frames schreiben; eigener Zustand liegt in einer eigenen Tabelle.
-	- Höhe der Liste nur außerhalb des Kampfes messen und ändern. Im Kampf bleibt sie,
-	  wie sie war; mehr Einträge als erwartet lassen sich dann scrollen.
+	- Nur Anker und Höhe setzen, nie Blizzard-Methoden zum Aktualisieren aufrufen und keine
+	  Felder in Blizzard-Frames schreiben; eigener Zustand liegt in einer eigenen Tabelle.
+	- Im Kampf nichts messen (GetHeight/GetTop könnten ein Neu-Layout in unserem Aufruf
+	  auslösen). Fensterhöhe kommt aus OnSizeChanged bzw. wird außerhalb des Kampfes gelesen.
 	- Blizzards Änderungen werden per hooksecurefunc erkannt und im nächsten Frame
 	  übersteuert, nicht innerhalb von Blizzards Aufruf.
 ]]
@@ -27,7 +32,8 @@ DM.title = L["Damage meter"]
 DM.description = L["Adjusts the layout of Blizzard's damage meter: header below the bars, list grows upward."]
 
 local MAX_WINDOWS = 3
-local DEFAULT_ROW_PITCH = 22
+local HEADER_HEIGHT = 32 -- Header-Textur in DamageMeterSessionWindow.xml
+local LIST_PADDING = 8
 
 local defaults = {
 	profile = {
@@ -61,27 +67,22 @@ local function RestorePoints(region, points)
 	end
 end
 
--- Höhe eines Eintrags inkl. Abstand, gemessen an den sichtbaren Balken (nur außerhalb des Kampfes)
-local function MeasureRows(scrollBox)
-	local target = scrollBox.ScrollTarget
-	if not target then return nil, 0 end
-	local tops, height = {}, nil
-	for _, child in ipairs({ target:GetChildren() }) do
-		if child:IsShown() and child:GetTop() then
-			table.insert(tops, child:GetTop())
-			height = height or child:GetHeight()
-		end
-	end
-	if #tops == 0 then return nil, 0 end
-	table.sort(tops, function(a, b) return a > b end)
-	local pitch = #tops >= 2 and (tops[1] - tops[2]) or (height + 2)
-	return pitch, #tops
+-- Höhe, die alle Einträge brauchen (mindestens ein Balken). Nur Getter, kein Messen.
+local function ContentHeight(window, scrollBox)
+	local provider = scrollBox.GetDataProvider and scrollBox:GetDataProvider()
+	local count = provider and provider.GetSize and provider:GetSize() or 0
+	count = math.max(count, 1)
+	local barHeight = window.GetBarHeight and window:GetBarHeight() or 20
+	local spacing = window.GetBarSpacing and window:GetBarSpacing() or 2
+	return count * barHeight + (count - 1) * spacing
 end
 
--- Erwartete Zahl an Einträgen: mindestens so viele wie Gruppenmitglieder
-local function ExpectedEntries(visible)
-	local group = IsInGroup() and GetNumGroupMembers() or 1
-	return math.max(visible, group, 1)
+-- Platz für die Liste im Fenster; Fensterhöhe nur außerhalb des Kampfes lesen
+local function AvailableHeight(window, state)
+	if not InCombatLockdown() then
+		state.windowHeight = window:GetHeight()
+	end
+	return math.max(20, (state.windowHeight or 200) - HEADER_HEIGHT - LIST_PADDING)
 end
 
 local function ApplyScrollBox(window, state)
@@ -89,30 +90,40 @@ local function ApplyScrollBox(window, state)
 	local header, scrollBox, scrollBar = Parts(window)
 	local right = (scrollBar and scrollBar:IsShown()) and -16 or -1
 
-	-- Bezugskante unten: Oberkante der Kopfzeile oder Fensterunterkante
-	local bottomRegion, bottomPoint, bottomY = window, "BOTTOM", 6
-	if db.headerBottom then
-		bottomRegion, bottomPoint, bottomY = header, "TOP", 2
+	-- Anker nur neu setzen, wenn sich etwas geändert hat oder Blizzard sie überschrieben hat
+	local mode = ("%s/%s/%d"):format(db.growUp and "up" or "fill", db.headerBottom and "bottom" or "top", right)
+	if state.anchorsDirty or state.mode ~= mode then
+		state.anchorsDirty = false
+		state.mode = mode
+		state.height = nil
+
+		-- Bezugskante unten: Oberkante der Kopfzeile oder Fensterunterkante
+		local bottomRegion, bottomPoint, bottomY = window, "BOTTOM", 6
+		if db.headerBottom then
+			bottomRegion, bottomPoint, bottomY = header, "TOP", 2
+		end
+
+		scrollBox:ClearAllPoints()
+		if db.growUp then
+			scrollBox:SetPoint("BOTTOMLEFT", bottomRegion, bottomPoint .. "LEFT", 5, bottomY)
+			scrollBox:SetPoint("BOTTOMRIGHT", bottomRegion, bottomPoint .. "RIGHT", right, bottomY)
+		elseif db.headerBottom then
+			scrollBox:SetPoint("TOPLEFT", window, "TOPLEFT", 5, -6)
+			scrollBox:SetPoint("BOTTOMRIGHT", header, "TOPRIGHT", right, 2)
+		else
+			-- Blizzards eigene Anker (DamageMeterSessionWindow.lua)
+			scrollBox:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 5, -2)
+			scrollBox:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", right, 6)
+		end
 	end
 
-	scrollBox:ClearAllPoints()
+	-- Wachsen nach oben: Liste genau so hoch wie ihr Inhalt, unten fest an der Kopfzeile
 	if db.growUp then
-		if not InCombatLockdown() then
-			local pitch, visible = MeasureRows(scrollBox)
-			state.pitch = pitch or state.pitch or DEFAULT_ROW_PITCH
-			local available = window:GetHeight() - header:GetHeight() - 8
-			state.height = math.max(state.pitch, math.min(available, ExpectedEntries(visible) * state.pitch + 2))
+		local height = math.min(AvailableHeight(window, state), ContentHeight(window, scrollBox))
+		if height ~= state.height then
+			state.height = height
+			scrollBox:SetHeight(height)
 		end
-		scrollBox:SetPoint("BOTTOMLEFT", bottomRegion, bottomPoint .. "LEFT", 5, bottomY)
-		scrollBox:SetPoint("BOTTOMRIGHT", bottomRegion, bottomPoint .. "RIGHT", right, bottomY)
-		scrollBox:SetHeight(state.height or (window:GetHeight() - header:GetHeight() - 8))
-	elseif db.headerBottom then
-		scrollBox:SetPoint("TOPLEFT", window, "TOPLEFT", 5, -6)
-		scrollBox:SetPoint("BOTTOMRIGHT", header, "TOPRIGHT", right, 2)
-	else
-		-- Blizzards eigene Anker (DamageMeterSessionWindow.lua)
-		scrollBox:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 5, -2)
-		scrollBox:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", right, 6)
 	end
 end
 
@@ -125,32 +136,39 @@ local function Apply(window)
 		state = {
 			header = SavePoints(header),
 			notActive = notActive and SavePoints(notActive),
+			anchorsDirty = true,
 		}
 		windows[window] = state
-		DM:HookWindow(window, scrollBox)
+		DM:HookWindow(window, scrollBox, state)
 	end
 
 	applying = true
 	local db = DM.db.profile
-	if DM:IsEnabled() and db.headerBottom then
-		header:ClearAllPoints()
-		header:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT")
-		header:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT")
-		if notActive then
-			notActive:ClearAllPoints()
-			notActive:SetPoint("TOPLEFT", window, "TOPLEFT", 20, -4)
-			notActive:SetPoint("BOTTOMRIGHT", header, "TOPRIGHT", -20, 0)
-		end
-	else
-		RestorePoints(header, state.header)
-		if notActive and state.notActive then
-			RestorePoints(notActive, state.notActive)
+	local headerBottom = DM:IsEnabled() and db.headerBottom
+	-- Kopfzeile nur bei Änderungen umhängen (Refresh kommt im Kampf sehr oft)
+	if state.headerBottom ~= headerBottom then
+		state.headerBottom = headerBottom
+		if headerBottom then
+			header:ClearAllPoints()
+			header:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT")
+			header:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT")
+			if notActive then
+				notActive:ClearAllPoints()
+				notActive:SetPoint("TOPLEFT", window, "TOPLEFT", 20, -4)
+				notActive:SetPoint("BOTTOMRIGHT", header, "TOPRIGHT", -20, 0)
+			end
+		else
+			RestorePoints(header, state.header)
+			if notActive and state.notActive then
+				RestorePoints(notActive, state.notActive)
+			end
 		end
 	end
 
 	if DM:IsEnabled() then
 		ApplyScrollBox(window, state)
-	else
+	elseif state.mode then
+		state.mode = nil
 		local scrollBar = window.MinimizeContainer.ScrollBar
 		local right = (scrollBar and scrollBar:IsShown()) and -16 or -1
 		scrollBox:ClearAllPoints()
@@ -182,19 +200,33 @@ local function ForEachWindow(func)
 	end
 end
 
+-- Nach Einstellungsänderungen, Laden, Kampfende: alles neu verankern
 function DM:ApplyAll()
+	for _, state in pairs(windows) do
+		state.anchorsDirty = true
+	end
 	ForEachWindow(Schedule)
 end
 
-function DM:HookWindow(window, scrollBox)
+function DM:HookWindow(window, scrollBox, state)
 	-- Blizzard setzt die Anker der Liste neu, wenn die Scrollleiste ein- oder ausblendet
 	hooksecurefunc(scrollBox, "SetPoint", function()
-		if not applying then Schedule(window) end
+		if applying then return end
+		state.anchorsDirty = true
+		Schedule(window)
 	end)
-	-- Größenänderung des Fensters (Edit Mode / Ziehen)
-	window:HookScript("OnSizeChanged", function()
-		if not applying then Schedule(window) end
+	-- Größenänderung des Fensters (Edit Mode / Ziehen); die Höhe kommt als Argument mit
+	window:HookScript("OnSizeChanged", function(_, _, height)
+		if applying then return end
+		state.windowHeight = height
+		Schedule(window)
 	end)
+	-- Neue oder weggefallene Einträge: Höhe der Liste nachführen
+	if type(window.Refresh) == "function" then
+		hooksecurefunc(window, "Refresh", function()
+			Schedule(window)
+		end)
+	end
 end
 
 function DM:HookManager()
@@ -224,7 +256,6 @@ function DM:OnEnable()
 	end)
 	-- Neu messen, wenn sich die Gruppe ändert oder der Kampf vorbei ist
 	self:RegisterEvent("PLAYER_ENTERING_WORLD", "ApplyAll")
-	self:RegisterEvent("GROUP_ROSTER_UPDATE", "ApplyAll")
 	self:RegisterEvent("PLAYER_REGEN_ENABLED", "ApplyAll")
 	self:ApplyAll()
 end
@@ -264,7 +295,7 @@ function DM:GetOptions()
 				order = 2,
 				width = "full",
 				name = L["Grow upward"],
-				desc = L["The bars stack from the bottom, the list grows upward. The height adapts outside of combat to the group size."],
+				desc = L["The bars stack from the bottom, the list grows upward with every new entry."],
 				get = function() return self.db.profile.growUp end,
 				set = set("growUp"),
 			},
