@@ -11,7 +11,7 @@ beliebte Addons wie BigWigs einspielt.
 | `ForeverUI/` | Kern: Datenbank (AceDB), Modulsystem, Installer, Profile für fremde Addons, Liste der unterstützten Addons |
 | `ForeverUI_Options/` | Inhalt des Optionsfensters, `LoadOnDemand`, lädt erst bei `/fui` |
 | `ForeverUI_Skins/` | Modul „Skins“: passt fremde Addons optisch an, wenn sie geladen sind |
-| `ForeverUI_Fader/` | Modul „Fader“: blendet Blizzard- und Addon-Fenster je nach Situation weich ein und aus |
+| `ForeverUI_Fader/` | Modul „Sichtbarkeit“: blendet Blizzard- und Addon-Fenster je nach Situation weich ein und aus |
 | `ForeverUI_Extras/` | Modul „Extras“: ergänzt bestehende UI-Elemente, z. B. Mikromenü-Knöpfe für die Optionen und DungeonJournal |
 | `ForeverUI_Bars/` | Modul „Leisten“: 1:1-Kopien von Erfahrungs-, Zusatz- und Zauberleiste, frei verschiebbar |
 | `ForeverUI_DamageMeter/` | Modul „Schadensmeter“: Kopfzeile unter den Balken, Liste wächst nach oben |
@@ -42,15 +42,16 @@ sie aber von `ForeverUI/UI/ConfigWindow.lua` mit Blizzards eigenen Vorlagen
 (`ButtonFrameTemplate`, `UICheckButtonTemplate`, `UISliderTemplate`, `WowStyle1DropdownTemplate` ...).
 Das Admin-Addon nutzt dasselbe Fenster.
 
-## Fader
+## Sichtbarkeit (Fader)
 
 Ein Element ist ein Frame mit globalem Namen, egal ob von Blizzard oder einem Addon. Elemente
-legst du in den Optionen an: per „Frame mit der Maus wählen“ (Maus über das Fenster, Enter;
-Pfeil hoch/runter wechselt zum übergeordneten Frame), aus einer Liste häufiger Frames oder
-per Namen (`/fstack` zeigt Namen).
+legst du unter `/fui` > Sichtbarkeit an: per „Frame mit der Maus wählen“ (Maus über das Fenster,
+Enter; Pfeil hoch/runter wechselt zum übergeordneten Frame), aus einer Liste häufiger Frames
+(auch die Leisten-Kopien der Suite) oder per Namen (`/fstack` zeigt Namen).
 
-Jedes Element hat eine Standard-Deckkraft und eine geordnete Liste von Regeln; die erste
-zutreffende Regel bestimmt die Deckkraft. Bedingungen: Kampf, Ruhezone, Gebietstyp (offene
+Pro Element wählst du die Sichtbarkeit: immer sichtbar, immer versteckt, nur im Kampf, nur
+außerhalb des Kampfes, bei Mausberührung, im Kampf oder bei Mausberührung, oder eigene Regeln.
+Bei eigenen Regeln bestimmt die erste zutreffende Regel die Deckkraft. Bedingungen: Kampf, Ruhezone, Gebietstyp (offene
 Welt, Dungeon, Schlachtzug, Schlachtfeld, Arena, Szenario), Gebiets- und Teilgebietsname,
 in Gebäuden, Reittier, Fliegen, Schwimmen, Bewegung, Gruppe, Schlachtzugsgruppe, Ziel,
 tot/Geist, Fahrzeug, Tarnung, AFK, Maus über dem Element, Haustierkampf. Jede Regel lässt

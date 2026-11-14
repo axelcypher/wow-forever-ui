@@ -16,6 +16,18 @@ local COMMON_FRAMES = {
 	"MinimapCluster", "ObjectiveTrackerFrame", "PlayerFrame", "TargetFrame",
 	"FocusFrame", "PartyFrame", "BuffFrame", "DebuffFrame", "ChatFrame1",
 	"GeneralDockManager", "StatusTrackingBarManager",
+	-- Eigene Elemente der Suite
+	"ForeverUIStatusBarMain", "ForeverUIStatusBarSecondary", "ForeverUICastBar",
+}
+
+local MODE_LABELS = {
+	always = L["Always visible"],
+	never = L["Always hidden"],
+	combat = L["Only in combat"],
+	nocombat = L["Only out of combat"],
+	mouseover = L["On mouseover"],
+	combatmouseover = L["In combat or on mouseover"],
+	custom = L["Custom rules"],
 }
 
 local newFrameName = ""
@@ -146,14 +158,38 @@ local function ElementGroup(name, element, order)
 			name = "|cffff8800" .. L["The frame does not exist right now (addon not loaded?)."] .. "|r",
 			hidden = function() return Fader:FrameExists(name) end,
 		},
+		mode = {
+			type = "select",
+			order = 2.5,
+			name = L["Visibility"],
+			values = MODE_LABELS,
+			sorting = Fader.MODE_ORDER,
+			get = function() return Fader:GetMode(element) end,
+			set = function(_, value) element.mode = value; Refresh() end,
+		},
 		alpha = {
 			type = "range",
 			order = 3,
-			name = L["Default opacity"],
+			name = function()
+				return Fader:GetMode(element) == "custom" and L["Default opacity"] or L["Opacity when visible"]
+			end,
 			desc = L["Opacity when no rule applies."],
+			hidden = function() return Fader:GetMode(element) == "never" end,
 			min = 0, max = 1, step = 0.05, isPercent = true,
 			get = function() return element.alpha end,
 			set = function(_, value) element.alpha = value; Refresh() end,
+		},
+		hiddenAlpha = {
+			type = "range",
+			order = 3.5,
+			name = L["Opacity when hidden"],
+			hidden = function()
+				local mode = Fader:GetMode(element)
+				return mode == "always" or mode == "custom"
+			end,
+			min = 0, max = 1, step = 0.05, isPercent = true,
+			get = function() return element.hiddenAlpha or 0 end,
+			set = function(_, value) element.hiddenAlpha = value; Refresh() end,
 		},
 		fadeIn = {
 			type = "range",
@@ -175,16 +211,19 @@ local function ElementGroup(name, element, order)
 			type = "header",
 			order = 10,
 			name = L["Rules"],
+			hidden = function() return Fader:GetMode(element) ~= "custom" end,
 		},
 		rulesInfo = {
 			type = "description",
 			order = 11,
 			name = L["The first matching rule decides the opacity."],
+			hidden = function() return Fader:GetMode(element) ~= "custom" end,
 		},
 		addRule = {
 			type = "execute",
 			order = 1000,
 			name = L["Add rule"],
+			hidden = function() return Fader:GetMode(element) ~= "custom" end,
 			func = function()
 				Fader:AddRule(element)
 				Refresh()
@@ -209,6 +248,7 @@ local function ElementGroup(name, element, order)
 			inline = true,
 			order = 20 + index,
 			name = ("%d. %s"):format(index, condition and condition.name or rule.condition),
+			hidden = function() return Fader:GetMode(element) ~= "custom" end,
 			args = RuleArgs(element, rule, index),
 		}
 	end

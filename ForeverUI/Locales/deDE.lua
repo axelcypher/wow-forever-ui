@@ -45,8 +45,17 @@ L["Adjusts the look of other addons. Turning it off takes effect after a reload.
 -- Optionsfenster
 L["Are you sure?"] = "Bist du sicher?"
 
--- Fader (ForeverUI_Fader)
-L["Fader"] = "Fader"
+-- Sichtbarkeit (ForeverUI_Fader)
+L["Visibility"] = "Sichtbarkeit"
+L["Always visible"] = "Immer sichtbar"
+L["Always hidden"] = "Immer versteckt"
+L["Only in combat"] = "Nur im Kampf"
+L["Only out of combat"] = "Nur außerhalb des Kampfes"
+L["On mouseover"] = "Bei Mausberührung"
+L["In combat or on mouseover"] = "Im Kampf oder bei Mausberührung"
+L["Custom rules"] = "Eigene Regeln"
+L["Opacity when visible"] = "Deckkraft, wenn sichtbar"
+L["Opacity when hidden"] = "Deckkraft, wenn versteckt"
 L["Fades UI elements in and out depending on the situation (combat, zone, resting, ...)."] = "Blendet UI-Elemente je nach Situation weich ein und aus (Kampf, Gebiet, Ruhezone, ...)."
 L["In combat"] = "Im Kampf"
 L["Resting"] = "In einer Ruhezone"

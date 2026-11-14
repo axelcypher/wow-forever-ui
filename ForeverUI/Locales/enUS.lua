@@ -44,8 +44,17 @@ L["Adjusts the look of other addons. Turning it off takes effect after a reload.
 -- Config window
 L["Are you sure?"] = true
 
--- Fader (ForeverUI_Fader)
-L["Fader"] = true
+-- Visibility (ForeverUI_Fader)
+L["Visibility"] = true
+L["Always visible"] = true
+L["Always hidden"] = true
+L["Only in combat"] = true
+L["Only out of combat"] = true
+L["On mouseover"] = true
+L["In combat or on mouseover"] = true
+L["Custom rules"] = true
+L["Opacity when visible"] = true
+L["Opacity when hidden"] = true
 L["Fades UI elements in and out depending on the situation (combat, zone, resting, ...)."] = true
 L["In combat"] = true
 L["Resting"] = true

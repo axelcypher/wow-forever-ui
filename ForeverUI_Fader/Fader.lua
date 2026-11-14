@@ -3,14 +3,21 @@ local FUI = _G.ForeverUI
 local L = FUI.L
 
 --[[
-	Modul "Fader": blendet UI-Elemente je nach Situation weich ein und aus.
+	Modul "Fader" (in den Optionen "Sichtbarkeit"): blendet UI-Elemente je nach Situation
+	weich ein und aus.
 
-	Ein Element ist ein Frame mit globalem Namen (z. B. "MinimapCluster"). Es hat eine
-	Standard-Deckkraft und eine geordnete Liste von Regeln. Die erste zutreffende Regel
-	bestimmt die Deckkraft, sonst gilt der Standard:
+	Ein Element ist ein Frame mit globalem Namen (z. B. "MinimapCluster"). Seine Sichtbarkeit
+	wählt man über mode:
+		"always", "never", "combat" (nur im Kampf), "nocombat" (außerhalb des Kampfes),
+		"mouseover", "combatmouseover" (im Kampf oder bei Mausberührung) oder
+		"custom" (eigene Regeln, siehe unten).
+	Sichtbar heißt Deckkraft alpha, unsichtbar Deckkraft hiddenAlpha (Standard 0).
+
+	Bei "custom" bestimmt die erste zutreffende Regel die Deckkraft, sonst gilt alpha:
 
 		elements["ObjectiveTrackerFrame"] = {
 			enabled = true,
+			mode = "custom",
 			alpha = 1,          -- Deckkraft, wenn keine Regel greift
 			fadeIn = 0.3,       -- Sekunden für einen vollen Übergang 0 -> 1
 			fadeOut = 0.6,      -- Sekunden für einen vollen Übergang 1 -> 0
@@ -25,9 +32,20 @@ local L = FUI.L
 ]]
 
 local Fader = FUI:NewSuiteModule("Fader", "AceEvent-3.0")
-Fader.title = L["Fader"]
+Fader.title = L["Visibility"]
 Fader.description = L["Fades UI elements in and out depending on the situation (combat, zone, resting, ...)."]
 ns.Fader = Fader
+
+-- Einfache Sichtbarkeits-Modi; "custom" nutzt die Regeln des Elements
+Fader.MODES = {
+	always = {},
+	never = { hidden = true },
+	combat = { conditions = { "combat" } },
+	nocombat = { conditions = { "combat" }, negate = true },
+	mouseover = { conditions = { "mouseover" } },
+	combatmouseover = { conditions = { "combat", "mouseover" } },
+}
+Fader.MODE_ORDER = { "always", "never", "combat", "nocombat", "mouseover", "combatmouseover", "custom" }
 
 local POLL_INTERVAL = 0.2
 
@@ -147,13 +165,58 @@ local function RuleMatches(rule, frame)
 	return (result and true or false) ~= (rule.negate and true or false)
 end
 
+local function TestCondition(key, frame)
+	local condition = Fader.conditions[key]
+	if not condition then return false end
+	local ok, result = pcall(condition.test, nil, frame)
+	return ok and result and true or false
+end
+
+-- Ältere Elemente ohne mode stammen aus der Regel-Zeit
+function Fader:GetMode(element)
+	return element.mode or "custom"
+end
+
 function Fader:EvaluateElement(element, frame)
+	local mode = self:GetMode(element)
+	local definition = self.MODES[mode]
+	if definition then
+		local hiddenAlpha = element.hiddenAlpha or 0
+		if definition.hidden then return hiddenAlpha end
+		if not definition.conditions then return element.alpha end
+		local active = false
+		for _, key in ipairs(definition.conditions) do
+			if TestCondition(key, frame) then
+				active = true
+				break
+			end
+		end
+		if definition.negate then active = not active end
+		return active and element.alpha or hiddenAlpha
+	end
+
 	for _, rule in ipairs(element.rules) do
 		if RuleMatches(rule, frame) then
 			return rule.alpha
 		end
 	end
 	return element.alpha
+end
+
+-- Braucht das Element regelmäßiges Prüfen (Maus, Fliegen, Bewegung ...)?
+function Fader:NeedsPolling(element)
+	local definition = self.MODES[self:GetMode(element)]
+	local keys = {}
+	if definition then
+		keys = definition.conditions or {}
+	else
+		for _, rule in ipairs(element.rules) do table.insert(keys, rule.condition) end
+	end
+	for _, key in ipairs(keys) do
+		local condition = self.conditions[key]
+		if condition and condition.poll then return true end
+	end
+	return false
 end
 
 function Fader:UpdateAll()
@@ -164,11 +227,8 @@ function Fader:UpdateAll()
 		local frame = GetFrame(name)
 		if frame and element.enabled then
 			Manage(frame)
-			for _, rule in ipairs(element.rules) do
-				local condition = self.conditions[rule.condition]
-				if condition and condition.poll then
-					needsPoll = true
-				end
+			if self:NeedsPolling(element) then
+				needsPoll = true
 			end
 			local target = self:EvaluateElement(element, frame)
 			targets[frame] = target
@@ -205,7 +265,7 @@ end
 
 function Fader:AddElement(name)
 	if self.db.profile.elements[name] then return self.db.profile.elements[name] end
-	local element = { enabled = true, alpha = 1, fadeIn = 0.3, fadeOut = 0.5, rules = {} }
+	local element = { enabled = true, mode = "always", alpha = 1, hiddenAlpha = 0, fadeIn = 0.3, fadeOut = 0.5, rules = {} }
 	self.db.profile.elements[name] = element
 	self:RequestUpdate()
 	return element

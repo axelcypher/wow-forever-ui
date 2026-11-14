@@ -12,4 +12,5 @@
 - Leisten: 1:1-Kopien von Erfahrungs-, Zusatz- und Zauberleiste, frei verschiebbar
 - Schadensmeter: Kopfzeile unter den Balken, Liste wächst nach oben
 - Optionsfenster und Installer im Blizzard-Stil mit Seitenleiste
+- Sichtbarkeit: einfache Auswahl pro Element (immer, nie, Kampf, außerhalb, Mausberührung, eigene Regeln)
 - Leisten: bereits sichtbare Blizzard-Leisten werden beim Laden versteckt
