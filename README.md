@@ -13,6 +13,7 @@ beliebte Addons wie BigWigs einspielt.
 | `ForeverUI_Skins/` | Modul „Skins“: passt fremde Addons optisch an, wenn sie geladen sind |
 | `ForeverUI_Fader/` | Modul „Fader“: blendet Blizzard- und Addon-Fenster je nach Situation weich ein und aus |
 | `ForeverUI_Extras/` | Modul „Extras“: ergänzt bestehende UI-Elemente, z. B. Mikromenü-Knöpfe für die Optionen und DungeonJournal |
+| `ForeverUI_Bars/` | Modul „Leisten“: 1:1-Kopien von Erfahrungs-, Zusatz- und Zauberleiste, frei verschiebbar |
 | `tools/` | Hilfsskripte für die Entwicklung (nicht im Paket) |
 
 Alle Suite-Addons landen beim Paketieren als eigene Ordner in **einer** Zip
@@ -49,6 +50,21 @@ sich umkehren („wenn nicht …“). Weitere Bedingungen meldet man mit
 
 Der Fader ändert nur die Deckkraft (auch im Kampf erlaubt); ausgeblendete Elemente bleiben
 anklickbar.
+
+## Leisten
+
+`ForeverUI_Bars` ersetzt Blizzards Erfahrungs-/Zusatzleiste und die Zauberleiste des Spielers
+durch eigene Frames mit denselben Grafiken, Maßen und Regeln wie im Forever-Client
+(Quelle: `Gethe/wow-ui-source`, Branch `forever`). Die Kopien heißen `ForeverUIStatusBarMain`,
+`ForeverUIStatusBarSecondary` und `ForeverUICastBar` und lassen sich verschieben, skalieren
+und mit dem Fader ausblenden.
+
+- Welche Leiste oben steht, entscheidet wie bei Blizzard die Priorität: Ehre > Ruf > Erfahrung.
+  Im Forever-Client ist die Erfahrung daher die Zusatzleiste, sobald ein Ruf beobachtet wird.
+- Blizzards Originale werden beim Laden stillgelegt. Schaltet man eine Kopie aus, kommt das
+  Original erst nach `/reload` zurück.
+- Noch nicht übernommen: Gewinn-/Levelaufstieg-Animationen, Partikeleffekte der Zauberleiste
+  und die Stufen aufladbarer Zauber.
 
 ## Befehle im Spiel
 

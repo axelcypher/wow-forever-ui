@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: |cff3fc7ebForever|r UI |cff999999Bars|r
+## Notes: Replaces the experience, status tracking and cast bars with 1:1 copies that can be moved freely.
+## Notes-deDE: Ersetzt Erfahrungs-, Zusatz- und Zauberleiste durch frei verschiebbare 1:1-Kopien.
+## Version: @project-version@
+## Dependencies: ForeverUI
+## Group: ForeverUI
+
+Bars.lua
+StatusBars.lua
+CastBar.lua
+BarsOptions.lua

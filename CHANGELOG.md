@@ -9,3 +9,4 @@
 - Extras: Knopf im Mikromenü, der die Optionen öffnet
 - Extras: Mikromenü-Knopf für DungeonJournal (nur wenn das Addon installiert ist)
 - Optionen: Module mit eigener `GetOptions()` bekommen einen eigenen Reiter
+- Leisten: 1:1-Kopien von Erfahrungs-, Zusatz- und Zauberleiste, frei verschiebbar

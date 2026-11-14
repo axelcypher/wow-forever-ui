@@ -18,6 +18,7 @@ move-folders:
   ForeverUI/ForeverUI_Skins: ForeverUI_Skins
   ForeverUI/ForeverUI_Fader: ForeverUI_Fader
   ForeverUI/ForeverUI_Extras: ForeverUI_Extras
+  ForeverUI/ForeverUI_Bars: ForeverUI_Bars
 
 ignore:
   - .github

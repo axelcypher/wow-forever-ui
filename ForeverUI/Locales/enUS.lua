@@ -109,3 +109,22 @@ L["DungeonJournal button"] = true
 L["Adds a button to the micro menu that opens DungeonJournal."] = true
 L["Open the dungeon journal."] = true
 L["addon not installed"] = true
+
+-- Bars (ForeverUI_Bars)
+L["Bars"] = true
+L["Replaces the experience, status tracking and cast bars with 1:1 copies that can be moved freely."] = true
+L["Blizzard's original bars only come back after reloading the UI."] = true
+L["Move bars"] = true
+L["Shows handles on the bars. Drag them to a new position."] = true
+L["Reset positions"] = true
+L["Experience and status tracking bar"] = true
+L["Replace Blizzard's bars"] = true
+L["Width"] = true
+L["Scale"] = true
+L["The bar text follows Blizzard's setting 'Always show experience bar text' and otherwise appears on mouseover."] = true
+L["Cast bar"] = true
+L["Replace Blizzard's cast bar"] = true
+L["Show cast time"] = true
+L["Main status bar"] = true
+L["Secondary status bar"] = true
+
