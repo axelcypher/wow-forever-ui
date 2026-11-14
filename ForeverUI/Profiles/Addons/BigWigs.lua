@@ -14,6 +14,9 @@ FUI:RegisterAddonProfile({
 	isAvailable = function()
 		return _G.BigWigsAPI ~= nil
 	end,
+	isReady = function()
+		return IMPORT_STRING ~= ""
+	end,
 	apply = function(profileName, finish)
 		if IMPORT_STRING == "" then
 			return false, L["No profile string stored yet."]

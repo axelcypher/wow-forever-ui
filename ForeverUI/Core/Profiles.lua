@@ -64,6 +64,14 @@ function FUI:IsAddonProfileAvailable(def)
 	return C_AddOns.IsAddOnLoaded(def.addon)
 end
 
+-- false, wenn für das Addon noch kein Profil hinterlegt ist (Vorlage ohne Exportstring)
+function FUI:IsAddonProfileReady(def)
+	if def.isReady then
+		return def.isReady() and true or false
+	end
+	return true
+end
+
 function FUI:ReportAddonProfileResult(def, applied, reason)
 	if applied then
 		self.db.global.appliedProfiles[def.key] = self.version
@@ -113,7 +121,8 @@ function FUI:ApplyAllAddonProfiles()
 		return
 	end
 	for key, def in self:IterateAddonProfiles() do
-		if self:IsAddonProfileAvailable(def) then
+		-- Vorlagen ohne hinterlegtes Profil still überspringen
+		if self:IsAddonProfileAvailable(def) and self:IsAddonProfileReady(def) then
 			self:ApplyAddonProfile(key)
 		end
 	end

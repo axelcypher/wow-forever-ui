@@ -59,6 +59,9 @@ local function AddonProfileArgs()
 						if not FUI:IsAddonProfileAvailable(def) then
 							return L["Not installed"]
 						end
+						if not FUI:IsAddonProfileReady(def) then
+							return L["No profile string stored yet."]
+						end
 						local applied = FUI.db.global.appliedProfiles[key]
 						return applied and L["Applied (%s)"]:format(applied) or L["Ready"]
 					end,
@@ -67,7 +70,9 @@ local function AddonProfileArgs()
 					type = "execute",
 					order = 2,
 					name = L["Apply"],
-					disabled = function() return not FUI:IsAddonProfileAvailable(def) end,
+					disabled = function()
+						return not (FUI:IsAddonProfileAvailable(def) and FUI:IsAddonProfileReady(def))
+					end,
 					func = function() FUI:ApplyAddonProfile(key) end,
 				},
 			},

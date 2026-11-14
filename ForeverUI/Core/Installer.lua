@@ -63,16 +63,19 @@ end
 local function UpdateProfileRow(row)
 	local def = row.def
 	local available = FUI:IsAddonProfileAvailable(def)
+	local ready = FUI:IsAddonProfileReady(def)
 	local appliedVersion = FUI.db.global.appliedProfiles[def.key]
 
 	if not available then
 		row.status:SetText(GRAY_FONT_COLOR:WrapTextInColorCode(L["Not installed"]))
+	elseif not ready then
+		row.status:SetText(GRAY_FONT_COLOR:WrapTextInColorCode(L["No profile string stored yet."]))
 	elseif appliedVersion then
 		row.status:SetText(GREEN_FONT_COLOR:WrapTextInColorCode(L["Applied (%s)"]:format(appliedVersion)))
 	else
 		row.status:SetText(L["Ready"])
 	end
-	row.button:SetEnabled(available)
+	row.button:SetEnabled(available and ready)
 end
 
 -- Ordnet alle Elemente von oben nach unten an und passt die Fensterhöhe an
