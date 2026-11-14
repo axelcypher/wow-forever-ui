@@ -41,6 +41,9 @@ L["No modules loaded."] = true
 L["Skins"] = true
 L["Adjusts the look of other addons. Turning it off takes effect after a reload."] = true
 
+-- Config window
+L["Are you sure?"] = true
+
 -- Fader (ForeverUI_Fader)
 L["Fader"] = true
 L["Fades UI elements in and out depending on the situation (combat, zone, resting, ...)."] = true

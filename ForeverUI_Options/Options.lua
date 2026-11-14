@@ -1,8 +1,8 @@
 local FUI = _G.ForeverUI
 local L = FUI.L
 
-local AceConfig = LibStub("AceConfig-3.0")
-local AceConfigDialog = LibStub("AceConfigDialog-3.0")
+-- Die Optionen sind AceConfig-Tabellen; gezeichnet werden sie vom Kern im Blizzard-Stil
+-- (ForeverUI/UI/ConfigWindow.lua), nicht von AceConfigDialog.
 local AceConfigRegistry = LibStub("AceConfigRegistry-3.0")
 local AceDBOptions = LibStub("AceDBOptions-3.0")
 
@@ -135,12 +135,14 @@ local function GetOptions()
 	return options
 end
 
-AceConfig:RegisterOptionsTable(APP, GetOptions)
-AceConfigDialog:SetDefaultSize(APP, 700, 520)
+-- Wird vom Kern über FUI:OpenOptions() aufgerufen; ... wählt optional eine Seite,
+-- z. B. FUI:ShowOptions("module_Fader", "element_MinimapCluster")
+function FUI:ShowOptions(...)
+	FUI.UI:OpenConfig(APP, "Forever UI", GetOptions, ...)
+end
 
--- Wird vom Kern über FUI:OpenOptions() aufgerufen
-function FUI:ShowOptions()
-	AceConfigDialog:Open(APP)
+function FUI:CloseOptions()
+	FUI.UI:CloseConfig(APP)
 end
 
 -- Offenes Fenster aktualisieren, wenn ein Profil angewendet wurde

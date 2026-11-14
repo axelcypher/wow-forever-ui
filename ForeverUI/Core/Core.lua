@@ -52,7 +52,7 @@ function FUI:HandleSlashCommand(input)
 end
 
 -- Die Optionen liegen im eigenen Addon ForeverUI_Options und werden erst bei Bedarf geladen.
-function FUI:OpenOptions()
+function FUI:OpenOptions(...)
 	if not C_AddOns.IsAddOnLoaded(self.OPTIONS_ADDON) then
 		local loaded, reason = C_AddOns.LoadAddOn(self.OPTIONS_ADDON)
 		if not loaded then
@@ -62,7 +62,7 @@ function FUI:OpenOptions()
 		end
 	end
 	if self.ShowOptions then
-		self:ShowOptions()
+		self:ShowOptions(...)
 	end
 end
 

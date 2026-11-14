@@ -43,8 +43,8 @@ local function AddAndShow(name)
 		return
 	end
 	Fader:AddElement(name)
+	FUI:ShowOptions("module_Fader", "element_" .. name)
 	Refresh()
-	LibStub("AceConfigDialog-3.0"):SelectGroup(APP, "module_Fader", "element_" .. name)
 end
 
 local function RuleArgs(element, rule, index)
@@ -230,7 +230,7 @@ function Fader:GetOptions()
 			name = L["Pick a frame with the mouse"],
 			desc = L["Works for Blizzard and addon windows. Hover over the window and press Enter."],
 			func = function()
-				LibStub("AceConfigDialog-3.0"):Close(APP)
+				FUI:CloseOptions()
 				Fader:StartFramePicker(function(name)
 					FUI:ShowOptions()
 					AddAndShow(name)

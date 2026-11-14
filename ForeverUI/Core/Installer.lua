@@ -117,7 +117,9 @@ local function Layout()
 end
 
 local function CreateInstaller()
-	local frame = CreateFrame("Frame", "ForeverUIInstaller", UIParent, "BasicFrameTemplateWithInset")
+	local frame = CreateFrame("Frame", "ForeverUIInstaller", UIParent, "ButtonFrameTemplate")
+	if ButtonFrameTemplate_HidePortrait then ButtonFrameTemplate_HidePortrait(frame) end
+	if frame.Inset then frame.Inset:Hide() end
 	frame:SetWidth(WIDTH)
 	frame:SetPoint("CENTER")
 	frame:SetFrameStrata("DIALOG")
@@ -130,11 +132,7 @@ local function CreateInstaller()
 	frame:Hide()
 	table.insert(UISpecialFrames, frame:GetName()) -- mit Esc schließbar
 
-	local title = frame.TitleText or frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	if not frame.TitleText then
-		title:SetPoint("TOP", 0, -5)
-	end
-	title:SetText("Forever UI - " .. L["Installer"])
+	frame:SetTitle("Forever UI - " .. L["Installer"])
 
 	frame.intro = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	frame.intro:SetWidth(WIDTH - 2 * PADDING)

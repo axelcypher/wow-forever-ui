@@ -9,7 +9,7 @@ beliebte Addons wie BigWigs einspielt.
 | Ordner | Zweck |
 |---|---|
 | `ForeverUI/` | Kern: Datenbank (AceDB), Modulsystem, Installer, Profile für fremde Addons, Liste der unterstützten Addons |
-| `ForeverUI_Options/` | Optionsfenster (AceConfig), `LoadOnDemand`, lädt erst bei `/fui` |
+| `ForeverUI_Options/` | Inhalt des Optionsfensters, `LoadOnDemand`, lädt erst bei `/fui` |
 | `ForeverUI_Skins/` | Modul „Skins“: passt fremde Addons optisch an, wenn sie geladen sind |
 | `ForeverUI_Fader/` | Modul „Fader“: blendet Blizzard- und Addon-Fenster je nach Situation weich ein und aus |
 | `ForeverUI_Extras/` | Modul „Extras“: ergänzt bestehende UI-Elemente, z. B. Mikromenü-Knöpfe für die Optionen und DungeonJournal |
@@ -33,6 +33,14 @@ Suite gilt:
 - **Profile** (`ForeverUI/Profiles/Addons/<Addon>.lua`) spielt der Installer über die
   Import-Schnittstelle des jeweiligen Addons ein, aber nur, wenn es installiert ist.
 - **Skins** (`ForeverUI_Skins/Addons/<Addon>.lua`) greifen ebenfalls nur bei geladenen Addons.
+
+## Optionsfenster
+
+`/fui` öffnet ein Fenster im Blizzard-Stil (Goldrahmen, Steinoptik, Seitenleiste). Die Module
+beschreiben ihre Optionen weiterhin als AceConfig-Tabellen (`GetOptions()`); gezeichnet werden
+sie aber von `ForeverUI/UI/ConfigWindow.lua` mit Blizzards eigenen Vorlagen
+(`ButtonFrameTemplate`, `UICheckButtonTemplate`, `UISliderTemplate`, `WowStyle1DropdownTemplate` ...).
+Das Admin-Addon nutzt dasselbe Fenster.
 
 ## Fader
 

@@ -19,10 +19,13 @@ Locales\enUS.lua
 Locales\deDE.lua
 
 Init.lua
+UI\Widgets.lua
+UI\ConfigWindow.lua
 Core\Core.lua
 Core\Modules.lua
 Core\AddonList.lua
 Core\Profiles.lua
 Core\Installer.lua
+
 
 Profiles\Addons\BigWigs.lua

@@ -42,6 +42,9 @@ L["No modules loaded."] = "Keine Module geladen."
 L["Skins"] = "Skins"
 L["Adjusts the look of other addons. Turning it off takes effect after a reload."] = "Passt das Aussehen anderer Addons an. Ausschalten wirkt erst nach einem Neuladen."
 
+-- Optionsfenster
+L["Are you sure?"] = "Bist du sicher?"
+
 -- Fader (ForeverUI_Fader)
 L["Fader"] = "Fader"
 L["Fades UI elements in and out depending on the situation (combat, zone, resting, ...)."] = "Blendet UI-Elemente je nach Situation weich ein und aus (Kampf, Gebiet, Ruhezone, ...)."
