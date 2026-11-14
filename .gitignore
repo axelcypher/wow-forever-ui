@@ -1,10 +1,6 @@
 # Bibliotheken kommen über .pkgmeta (Release) bzw. tools/fetch-libs.sh (lokal)
 */Libs/Ace3/
 
-# Ausgabe des BigWigs-Packagers und von tools/bundle.ps1
+# Ausgabe des BigWigs-Packagers
 .release/
 tools/.cache/
-
-# Fremde Addons für das private Bundle: nie ins Repo
-bundle/manual/*
-!bundle/manual/README.md

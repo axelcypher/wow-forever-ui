@@ -13,7 +13,6 @@ beliebte Addons wie BigWigs einspielt.
 | `ForeverUI_Skins/` | Modul „Skins“: passt fremde Addons optisch an, wenn sie geladen sind |
 | `ForeverUI_Fader/` | Modul „Fader“: blendet Blizzard- und Addon-Fenster je nach Situation weich ein und aus |
 | `ForeverUI_Extras/` | Modul „Extras“: ergänzt bestehende UI-Elemente, z. B. Mikromenü-Knöpfe für die Optionen und DungeonJournal |
-| `bundle/` | Liste der fremden Addons für das private Bundle (nicht im Paket) |
 | `tools/` | Hilfsskripte für die Entwicklung (nicht im Paket) |
 
 Alle Suite-Addons landen beim Paketieren als eigene Ordner in **einer** Zip
@@ -22,8 +21,9 @@ erscheinen in der Addon-Liste eingerückt unter dem Kern.
 
 ### Umgang mit fremden Addons
 
-Das veröffentlichbare Paket der Suite enthält keine fremden Addons. Die kommen nur ins
-private Bundle (siehe unten). In der Suite selbst gilt:
+Die Suite liefert keine fremden Addons mit, sie verwaltet sie nur. Die Addons installierst
+du ganz normal selbst (z. B. über die CurseForge-App) und hältst sie dort aktuell. In der
+Suite gilt:
 
 - **Bibliotheken** (Ace3) werden eingebettet und beim Paketieren über `externals` geholt.
 - **Unterstützte Addons** stehen in `ForeverUI/Core/AddonList.lua`. Der Installer zeigt,
@@ -49,36 +49,6 @@ sich umkehren („wenn nicht …“). Weitere Bedingungen meldet man mit
 
 Der Fader ändert nur die Deckkraft (auch im Kampf erlaubt); ausgeblendete Elemente bleiben
 anklickbar.
-
-## Privates Bundle (Suite + fremde Addons)
-
-Für den privaten Gebrauch baut `tools/bundle.ps1` ein Paket aus der Suite und allen Addons
-aus [`bundle/addons.json`](bundle/addons.json). **Das Bundle enthält fremde Addons und wird
-nicht veröffentlicht.** Es entsteht nur lokal unter `.release/`; die fremden Zips sind per
-`.gitignore` vom Repo ausgeschlossen, und der Release-Workflow baut weiterhin nur die Suite.
-
-1. Einmalig die Libs holen: `bash tools/fetch-libs.sh`
-2. Die Addons mit `"source": "manual"` von CurseForge laden und die Zips unverändert nach
-   `bundle/manual/` legen. Das Skript sagt am Ende, welche noch fehlen. Sind die Addons schon
-   installiert, übernimmt `-ImportFrom "<AddOns-Ordner>"` deren aktuellen Stand als Zips.
-3. Bundle bauen und optional direkt installieren (PowerShell):
-
-   ```powershell
-   .\tools\bundle.ps1 -AddOnsPath "<WoW-Ordner>\_forever_\Interface\AddOns"
-   ```
-
-Was das Skript tut:
-
-- lädt für `"source": "github"` das neueste Release-Zip (Zwischenspeicher: `.release/downloads`,
-  `-Offline` nutzt nur diesen)
-- lässt bei `"onlyForever": true` Zusatzordner ohne Forever-TOC weg (Retail-Raids von BigWigs/LittleWigs)
-- meldet fehlende Addons, doppelte Ordner und Addons, deren TOC nicht für Forever (Interface 160xx)
-  markiert ist
-- schreibt `.release/bundle/` und `.release/ForeverUI-Bundle.zip`
-- ersetzt mit `-AddOnsPath` vorhandene Addon-Ordner gleichen Namens; Einstellungen in `WTF\`
-  bleiben erhalten, per `link-addons.ps1` verlinkte Ordner werden übersprungen
-
-Neues Addon aufnehmen: Eintrag in `bundle/addons.json` und in `ForeverUI/Core/AddonList.lua`.
 
 ## Befehle im Spiel
 

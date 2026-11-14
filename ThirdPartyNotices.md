@@ -15,7 +15,7 @@ Forever UI bettet die folgenden Bibliotheken ein. Sie werden beim Paketieren üb
 
 ## Fremde Addons
 
-Die Addons aus `bundle/addons.json` (Auctionator, BigWigs, Prat, ...) sind **nicht** Teil
-des veröffentlichbaren Pakets. `tools/bundle.ps1` packt sie nur lokal für den privaten
-Gebrauch dazu. Die meisten erlauben keine Weitergabe (keine oder eine „All rights
-reserved“-Lizenz); das Bundle darf daher nicht weitergegeben oder hochgeladen werden.
+Die Addons aus `ForeverUI/Core/AddonList.lua` (Auctionator, BigWigs, Prat, ...) sind
+**nicht** Teil dieses Pakets und werden separat installiert. Forever UI spielt nur Profile
+über deren eigene Import-Schnittstellen ein, passt sie optisch an und öffnet ihre
+Einstellungen, wenn sie installiert sind.

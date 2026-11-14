@@ -23,7 +23,6 @@ ignore:
   - .github
   - .gitignore
   - tools
-  - bundle
   - README.md
   - CHANGELOG.md
 
