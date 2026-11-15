@@ -48,6 +48,8 @@ local active = false
 -- state: nil | "casting" | "channeling" | "finished" | "failed"
 local cast = {}
 
+local SetPreview -- weiter unten, wird schon von OnUpdate gebraucht
+
 local function SetFill(kind, full)
 	local atlas = FILL[kind] and FILL[kind][full and 2 or 1]
 	if atlas and AtlasExists(atlas) then
@@ -199,7 +201,9 @@ local function OnUpdate(self)
 		if progress >= 1 then
 			self.fadeStart = nil
 			cast.state = nil
-			if not Bars:IsMoving() then
+			if Bars:IsPreviewing() then
+				SetPreview(true) -- im Edit Mode wieder den Platzhalter zeigen
+			else
 				self:Hide()
 			end
 		else
@@ -297,7 +301,43 @@ local function Create()
 	bar.castTime:SetPoint("LEFT", bar, "RIGHT", 10, 0)
 
 	bar:SetScript("OnUpdate", OnUpdate)
-	bar.mover = Bars:CreateMover(bar, L["Cast bar"], function() return Bars.db.profile.cast.position end)
+
+	local settings = Bars.db.profile.cast
+	bar:SetScale(settings.scale)
+	FUI.Positions:Register(ns.POSITION_KEYS.cast, bar,
+		function() return Bars.db.profile.cast.position end,
+		ns.defaults.profile.cast.position,
+		{
+			label = "Forever UI: " .. L["Cast bar"],
+			scale = {
+				get = function() return Bars.db.profile.cast.scale end,
+				set = function(value)
+					Bars.db.profile.cast.scale = value
+					Bars:RefreshAll()
+				end,
+				min = 0.5, max = 2, step = 0.05,
+				default = ns.defaults.profile.cast.scale,
+			},
+		})
+end
+
+-- Platzhalter im Edit Mode: volle Leiste mit Namen, solange kein Zauber läuft
+SetPreview = function(shown)
+	if not bar or not active then return end
+	if shown then
+		if not cast.state then
+			SetFill("standard", true)
+			bar:SetMinMaxValues(0, 1)
+			bar:SetValue(1)
+			bar.text:SetText(L["Cast bar"])
+			bar.castTime:SetText("")
+			bar.spark:Hide()
+			bar.flash:Hide()
+			ShowBar()
+		end
+	elseif not cast.state then
+		bar:Hide()
+	end
 end
 
 table.insert(ns.parts, {
@@ -321,22 +361,8 @@ table.insert(ns.parts, {
 		local settings = Bars.db.profile.cast
 		bar:SetScale(settings.scale)
 		bar.castTime:SetShown(settings.showCastTime)
-		Bars:ApplyPosition(bar, settings.position)
+		FUI.Positions:Apply(ns.POSITION_KEYS.cast)
+		if Bars:IsPreviewing() then SetPreview(true) end
 	end,
-	SetMoving = function(shown)
-		if shown then
-			-- Platzhalter: volle Leiste mit Namen zum Verschieben
-			if not cast.state then
-				SetFill("standard", true)
-				bar:SetMinMaxValues(0, 1)
-				bar:SetValue(1)
-				bar.text:SetText(L["Cast bar"])
-				bar.spark:Hide()
-				ShowBar()
-			end
-		elseif not cast.state then
-			bar:Hide()
-		end
-		bar.mover:SetShown(shown)
-	end,
+	SetPreview = SetPreview,
 })

@@ -16,3 +16,4 @@
 - Sichtbarkeit: einfache Auswahl pro Element (immer, nie, Kampf, außerhalb, Mausberührung, eigene Regeln)
 - Admin-Addon und tools/import-preset.ps1: Voreinstellung mit Suite, Edit-Mode-Layout und fremden Addons
 - Leisten: bereits sichtbare Blizzard-Leisten werden beim Laden versteckt
+- Positionen der eigenen Elemente per Regler in den Optionen und im Edit Mode (LibEditMode); ersetzt die Griffe zum Verschieben

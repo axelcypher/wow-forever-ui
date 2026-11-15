@@ -117,8 +117,6 @@ local function GetOptions()
 		}
 	end
 
-	local bars = FUI:GetModule("Bars", true)
-
 	return {
 		type = "group",
 		name = TITLE,
@@ -187,15 +185,6 @@ local function GetOptions()
 						order = 4,
 						name = L["Set up visibility"],
 						func = function() FUI:OpenOptions("module_Fader") end,
-					},
-					moveBars = {
-						type = "execute",
-						order = 5,
-						name = function()
-							return (bars and bars:IsMoving()) and L["Lock bars"] or L["Move bars"]
-						end,
-						hidden = function() return not (bars and bars:IsEnabled()) end,
-						func = function() bars:SetMoving(not bars:IsMoving()) end,
 					},
 				},
 			},

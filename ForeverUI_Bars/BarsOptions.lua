@@ -16,6 +16,18 @@ local function Get(group, key)
 	return function() return Bars.db.profile[group][key] end
 end
 
+-- Abschnitt mit Ankerpunkt, X/Y-Reglern und Zurücksetzen (aus FUI.Positions)
+local function PositionGroup(positionKey, name, order)
+	return {
+		type = "group",
+		inline = true,
+		order = order,
+		name = name,
+		hidden = function() return not FUI.Positions:IsRegistered(positionKey) end,
+		args = FUI.Positions:GetOptionsArgs(positionKey, 1),
+	}
+end
+
 function Bars:GetOptions()
 	return {
 		type = "group",
@@ -34,20 +46,10 @@ function Bars:GetOptions()
 				hidden = function() return not Bars:NeedsReload() end,
 				func = ReloadUI,
 			},
-			move = {
-				type = "toggle",
+			positionInfo = {
+				type = "description",
 				order = 1,
-				name = L["Move bars"],
-				desc = L["Shows handles on the bars. Drag them to a new position."],
-				get = function() return Bars:IsMoving() end,
-				set = function(_, value) Bars:SetMoving(value) end,
-			},
-			resetPositions = {
-				type = "execute",
-				order = 2,
-				name = L["Reset positions"],
-				confirm = true,
-				func = function() Bars:ResetPositions() end,
+				name = L["Move the bars with the sliders below or in Edit Mode (Esc > Edit Mode): select a bar there and drag it."],
 			},
 			status = {
 				type = "group",
@@ -84,6 +86,9 @@ function Bars:GetOptions()
 						order = 4,
 						name = L["The bar text follows Blizzard's setting 'Always show experience bar text' and otherwise appears on mouseover."],
 					},
+					mainPosition = PositionGroup(ns.POSITION_KEYS.main, L["Position: %s"]:format(L["Main status bar"]), 10),
+					secondaryPosition = PositionGroup(ns.POSITION_KEYS.secondary,
+						L["Position: %s"]:format(L["Secondary status bar"]), 11),
 				},
 			},
 			cast = {
@@ -115,6 +120,7 @@ function Bars:GetOptions()
 						get = Get("cast", "showCastTime"),
 						set = Set("cast", "showCastTime"),
 					},
+					position = PositionGroup(ns.POSITION_KEYS.cast, L["Position: %s"]:format(L["Cast bar"]), 10),
 				},
 			},
 		},

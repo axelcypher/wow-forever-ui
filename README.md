@@ -28,7 +28,7 @@ Die Suite liefert keine fremden Addons mit, sie verwaltet sie nur. Die Addons in
 du ganz normal selbst (z. B. über die CurseForge-App) und hältst sie dort aktuell. In der
 Suite gilt:
 
-- **Bibliotheken** (Ace3) werden eingebettet und beim Paketieren über `externals` geholt.
+- **Bibliotheken** (Ace3, LibEditMode) werden eingebettet und beim Paketieren über `externals` geholt.
 - **Unterstützte Addons** stehen in `ForeverUI/Core/AddonList.lua`. Der Installer zeigt,
   welche davon installiert sind.
 - **Profile** (`ForeverUI/Profiles/Addons/<Addon>.lua`) spielt der Installer über die
@@ -70,12 +70,27 @@ durch eigene Frames mit denselben Grafiken, Maßen und Regeln wie im Forever-Cli
 `ForeverUIStatusBarSecondary` und `ForeverUICastBar` und lassen sich verschieben, skalieren
 und mit dem Fader ausblenden.
 
+- Position: unter `/fui` > Leisten pro Leiste Ankerpunkt, horizontaler und vertikaler Regler
+  sowie „Position zurücksetzen“, oder im Edit Mode (Esc > Edit Mode): Leiste anklicken und
+  ziehen; der Dialog daneben bietet Koordinaten und die Skalierung. Beide Wege schreiben
+  dieselbe Position ins Suite-Profil (`ForeverUIDB`), daher erfasst sie auch die
+  Admin-Voreinstellung. Edit-Mode-Layouts spielen dafür keine Rolle: eine Position pro Profil.
+
 - Welche Leiste oben steht, entscheidet wie bei Blizzard die Priorität: Ehre > Ruf > Erfahrung.
   Im Forever-Client ist die Erfahrung daher die Zusatzleiste, sobald ein Ruf beobachtet wird.
 - Blizzards Originale werden beim Laden stillgelegt. Schaltet man eine Kopie aus, kommt das
   Original erst nach `/reload` zurück.
 - Noch nicht übernommen: Gewinn-/Levelaufstieg-Animationen, Partikeleffekte der Zauberleiste
   und die Stufen aufladbarer Zauber.
+
+## Positionen eigener Elemente
+
+`ForeverUI/Core/Positions.lua` verwaltet die Positionen aller eigenen Frames der Suite. Ein Modul
+meldet ein Element mit `FUI.Positions:Register(key, frame, getPosition, default, extra)` an
+(gespeichert wird `{ point, x, y }` relativ zu `UIParent`) und bekommt mit
+`FUI.Positions:GetOptionsArgs(key)` die Regler für seine Optionen. Die Edit-Mode-Anbindung
+übernimmt [LibEditMode](https://github.com/p3lim-wow/LibEditMode) (eingebettet im Kern,
+`ForeverUI/Libs/LibEditMode`); fehlt die Bibliothek, bleiben die Regler.
 
 ## Hintergründe für Aktionsleisten
 

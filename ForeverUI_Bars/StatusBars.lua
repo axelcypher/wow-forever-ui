@@ -170,7 +170,7 @@ local function UpdateTextVisibility(container)
 	container.text:SetShown(show and container.data ~= nil)
 end
 
-local function CreateContainer(name, label)
+local function CreateContainer(name)
 	local container = CreateFrame("Frame", name, UIParent)
 	container:SetFrameStrata("MEDIUM")
 	container:SetHeight(CONTAINER_HEIGHT)
@@ -244,7 +244,6 @@ local function CreateContainer(name, label)
 		UpdateTextVisibility(self)
 	end)
 
-	container.mover = Bars:CreateMover(container, label, function() return container.position end)
 	return container
 end
 
@@ -327,8 +326,8 @@ local function Update()
 		if ok and data then
 			ShowData(container, data)
 			container:Show()
-		elseif Bars:IsMoving() then
-			container:Show() -- Platzhalter zum Verschieben
+		elseif Bars:IsPreviewing() then
+			container:Show() -- Platzhalter im Edit Mode
 		else
 			container.data = nil
 			container:Hide()
@@ -344,10 +343,38 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
 	Update()
 end)
 
+-- Gemeinsame Skalierung beider Leisten, auch als Regler im Edit-Mode-Dialog
+local scaleSetting = {
+	get = function() return Bars.db.profile.status.scale end,
+	set = function(value)
+		Bars.db.profile.status.scale = value
+		Bars:RefreshAll()
+	end,
+	min = 0.5, max = 2, step = 0.05,
+	default = ns.defaults.profile.status.scale,
+}
+
+local LABELS = {
+	main = L["Main status bar"],
+	secondary = L["Secondary status bar"],
+}
+
 local function Create()
 	if containers.main then return end
-	containers.main = CreateContainer("ForeverUIStatusBarMain", L["Main status bar"])
-	containers.secondary = CreateContainer("ForeverUIStatusBarSecondary", L["Secondary status bar"])
+	containers.main = CreateContainer("ForeverUIStatusBarMain")
+	containers.secondary = CreateContainer("ForeverUIStatusBarSecondary")
+
+	-- Breite und Skalierung vor dem Anmelden setzen, damit die Position stimmt
+	local settings = Bars.db.profile.status
+	for _, key in ipairs({ "main", "secondary" }) do
+		local container = containers[key]
+		container:SetScale(settings.scale)
+		LayoutContainer(container, settings.width)
+		FUI.Positions:Register(ns.POSITION_KEYS[key], container,
+			function() return Bars.db.profile.status[key] end,
+			ns.defaults.profile.status[key],
+			{ label = "Forever UI: " .. LABELS[key], scale = scaleSetting })
+	end
 end
 
 table.insert(ns.parts, {
@@ -370,17 +397,13 @@ table.insert(ns.parts, {
 		local settings = Bars.db.profile.status
 		for _, key in ipairs({ "main", "secondary" }) do
 			local container = containers[key]
-			container.position = settings[key]
 			container:SetScale(settings.scale)
 			LayoutContainer(container, settings.width)
-			Bars:ApplyPosition(container, settings[key])
+			FUI.Positions:Apply(ns.POSITION_KEYS[key])
 		end
 		Update()
 	end,
-	SetMoving = function(shown)
+	SetPreview = function()
 		Update()
-		for _, container in pairs(containers) do
-			container.mover:SetShown(shown and container:IsShown())
-		end
 	end,
 })

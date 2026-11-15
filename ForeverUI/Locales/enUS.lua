@@ -75,7 +75,6 @@ L["Capture the suite settings"] = true
 L["The active suite profile with all modules, including the positions of the suite elements."] = true
 L["Active profile: %s"] = true
 L["Set up visibility"] = true
-L["Lock bars"] = true
 L["Blizzard layout"] = true
 L["Capture the Edit Mode layout"] = true
 L["Active layout: %s"] = true
@@ -170,13 +169,28 @@ L["Stance bar"] = true
 L["Pet bar"] = true
 L["This bar has its own frame unless you hide the bar art in Edit Mode."] = true
 
+-- Positions (Core/Positions.lua)
+L["Top left"] = true
+L["Top"] = true
+L["Top right"] = true
+L["Left"] = true
+L["Center"] = true
+L["Right"] = true
+L["Bottom left"] = true
+L["Bottom"] = true
+L["Bottom right"] = true
+L["Anchor point"] = true
+L["Point of the screen the element is anchored to. Changing it keeps the element in place."] = true
+L["Horizontal position"] = true
+L["Vertical position"] = true
+L["Reset position"] = true
+
 -- Bars (ForeverUI_Bars)
 L["Bars"] = true
 L["Replaces the experience, status tracking and cast bars with 1:1 copies that can be moved freely."] = true
 L["Blizzard's original bars only come back after reloading the UI."] = true
-L["Move bars"] = true
-L["Shows handles on the bars. Drag them to a new position."] = true
-L["Reset positions"] = true
+L["Move the bars with the sliders below or in Edit Mode (Esc > Edit Mode): select a bar there and drag it."] = true
+L["Position: %s"] = true
 L["Experience and status tracking bar"] = true
 L["Replace Blizzard's bars"] = true
 L["Width"] = true

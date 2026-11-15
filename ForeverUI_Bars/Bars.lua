@@ -8,7 +8,8 @@ local L = FUI.L
 
 	Die Kopien verwenden dieselben Atlas-Grafiken, Größen und Regeln wie Blizzards
 	Forever-Client (Gethe/wow-ui-source, Branch "forever"), sind aber eigene Frames:
-	frei verschiebbar, skalierbar und über den Fader ausblendbar.
+	frei verschiebbar (Regler in den Optionen oder Edit Mode, siehe Core/Positions.lua im Kern),
+	skalierbar und über den Fader ausblendbar.
 
 	Blizzards Originale werden so früh wie möglich stillgelegt (beim Laden dieses
 	Addons, vor PLAYER_ENTERING_WORLD), damit Blizzard sie gar nicht erst einblendet.
@@ -26,21 +27,30 @@ local defaults = {
 			enabled = true,
 			width = 1192, -- Breite der Forever-Container (StatusTrackingManagerOverrides)
 			scale = 1,
-			main = { point = "BOTTOM", relativePoint = "BOTTOM", x = 0, y = 19 },
-			secondary = { point = "BOTTOM", relativePoint = "BOTTOM", x = 0, y = 2 },
+			main = { point = "BOTTOM", x = 0, y = 19 },
+			secondary = { point = "BOTTOM", x = 0, y = 2 },
 		},
 		cast = {
 			enabled = true,
 			scale = 1,
 			showCastTime = true,
-			position = { point = "BOTTOM", relativePoint = "BOTTOM", x = 0, y = 190 },
+			position = { point = "BOTTOM", x = 0, y = 190 },
 		},
 	},
 }
 
+ns.defaults = defaults
+
 -- Teile des Moduls (StatusBars.lua, CastBar.lua) melden sich hier an:
--- { key = "status", Create = fn, Enable = fn, Disable = fn, Refresh = fn, SetMoving = fn(shown) }
+-- { key = "status", Enable = fn, Disable = fn, Refresh = fn, SetPreview = fn(shown) }
 ns.parts = {}
+
+-- Schlüssel der Elemente bei FUI.Positions
+ns.POSITION_KEYS = {
+	main = "Bars.statusMain",
+	secondary = "Bars.statusSecondary",
+	cast = "Bars.cast",
+}
 
 -- --- Originale stilllegen --------------------------------------------------------
 
@@ -97,83 +107,25 @@ local function HideBlizzardCastBar()
 	PlayerCastingBarFrame:SetParent(hiddenParent)
 end
 
--- --- Verschieben -----------------------------------------------------------------
-
-local movers = {}
-
--- Legt über frame eine Fläche, mit der man es verschieben kann. Die Position landet in position.
-function Bars:CreateMover(frame, label, getPosition)
-	local mover = CreateFrame("Frame", nil, frame)
-	mover:SetAllPoints()
-	mover:SetFrameLevel(frame:GetFrameLevel() + 30)
-	mover:EnableMouse(true)
-	mover:RegisterForDrag("LeftButton")
-	mover:Hide()
-
-	mover.background = mover:CreateTexture(nil, "OVERLAY")
-	mover.background:SetAllPoints()
-	mover.background:SetColorTexture(0.25, 0.78, 0.92, 0.45)
-
-	mover.label = mover:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	mover.label:SetPoint("CENTER")
-	mover.label:SetText(label)
-
-	frame:SetMovable(true)
-	frame:SetClampedToScreen(true)
-
-	mover:SetScript("OnDragStart", function()
-		frame:StartMoving()
-	end)
-	mover:SetScript("OnDragStop", function()
-		frame:StopMovingOrSizing()
-		frame:SetUserPlaced(false) -- Position speichern wir selbst, nicht Blizzards Layout-Cache
-		local point, _, relativePoint, x, y = frame:GetPoint(1)
-		local position = getPosition()
-		position.point, position.relativePoint = point, relativePoint
-		position.x, position.y = math.floor(x + 0.5), math.floor(y + 0.5)
-	end)
-
-	table.insert(movers, mover)
-	return mover
-end
-
-function Bars:IsMoving()
-	return self.moving == true
-end
-
-function Bars:SetMoving(shown)
-	if shown and InCombatLockdown() then
-		FUI:Print(L["Not available in combat."])
-		return
-	end
-	self.moving = shown and true or false
-	for _, part in ipairs(ns.parts) do
-		if part.SetMoving then part.SetMoving(self.moving) end
-	end
-	for _, mover in ipairs(movers) do
-		mover:SetShown(self.moving and mover:GetParent():IsShown())
-	end
-end
-
-function Bars:ApplyPosition(frame, position)
-	frame:ClearAllPoints()
-	frame:SetPoint(position.point, UIParent, position.relativePoint, position.x, position.y)
-end
-
-function Bars:ResetPositions()
-	local profile = self.db.profile
-	for _, key in ipairs({ "main", "secondary" }) do
-		profile.status[key] = CopyTable(defaults.profile.status[key])
-	end
-	profile.cast.position = CopyTable(defaults.profile.cast.position)
-	self:RefreshAll()
-end
-
--- --- Lebenszyklus ----------------------------------------------------------------
-
 local function PartEnabled(part)
 	return Bars.db.profile[part.key].enabled
 end
+
+-- --- Edit Mode -----------------------------------------------------------------
+
+-- Im Edit Mode zeigen die Teile Platzhalter, damit man auch leere Leisten greifen kann
+function Bars:IsPreviewing()
+	return FUI.Positions:IsEditing()
+end
+
+function Bars:OnEditMode()
+	local shown = self:IsPreviewing()
+	for _, part in ipairs(ns.parts) do
+		if part.SetPreview and PartEnabled(part) then part.SetPreview(shown) end
+	end
+end
+
+-- --- Lebenszyklus ----------------------------------------------------------------
 
 function Bars:OnInitialize()
 	self.db = FUI.db:RegisterNamespace("Bars", defaults)
@@ -190,11 +142,11 @@ function Bars:OnInitialize()
 end
 
 function Bars:OnEnable()
+	self:RegisterMessage(FUI.MSG_EDIT_MODE, "OnEditMode")
 	self:RefreshAll()
 end
 
 function Bars:OnDisable()
-	self:SetMoving(false)
 	for _, part in ipairs(ns.parts) do
 		part.Disable()
 	end

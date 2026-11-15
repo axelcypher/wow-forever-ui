@@ -10,6 +10,12 @@ externals:
   ForeverUI_Options/Libs/Ace3:
     url: https://github.com/WoWUIDev/Ace3
     tag: latest
+  # Edit-Mode-Anbindung der eigenen Elemente (Kern, Core/Positions.lua). Ohne tag: neuester
+  # Stand des Standard-Branches, denn erst nach Release 19 sind die Atlanten des
+  # Koordinaten-Dialogs im Forever-Client vorhanden (p3lim-wow/LibEditMode#92).
+  # Sobald es ein neueres Release gibt, auf "tag: latest" umstellen.
+  ForeverUI/Libs/LibEditMode:
+    url: https://github.com/p3lim-wow/LibEditMode
 
 # Alle Addons der Suite landen als eigene Ordner in einer gemeinsamen Zip.
 move-folders:

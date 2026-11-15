@@ -22,3 +22,14 @@ for addon in ForeverUI ForeverUI_Options; do
 	rm -rf "$target/.git" "$target/tests"
 	echo "  -> $addon/Libs/Ace3"
 done
+
+# LibEditMode: neuester Stand des Standard-Branches (wie in .pkgmeta, dort steht der Grund).
+# Nur der Kern bettet sie ein. Lizenz (LICENSE.txt) muss mitkommen; Tests und Hilfsskripte
+# dürfen laut Lizenz entfernt werden.
+lem_url="https://github.com/p3lim-wow/LibEditMode"
+target="$root/ForeverUI/Libs/LibEditMode"
+rm -rf "$target"
+git clone --quiet --depth 1 "$lem_url" "$target" 2>/dev/null
+echo "LibEditMode $(git -C "$target" log -1 --format='%h %cs')"
+rm -rf "$target/.git" "$target/.github" "$target/tests" "$target/utils"
+echo "  -> ForeverUI/Libs/LibEditMode"
