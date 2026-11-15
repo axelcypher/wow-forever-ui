@@ -4,6 +4,8 @@ local FUI = _G.ForeverUI
 local L = FUI.L
 
 -- Optionen des Faders. Wird erst aufgerufen, wenn ForeverUI_Options geladen ist.
+-- Die Übersichtsseite legt neue Regeln an, jede Regel hat eine eigene Seite in der
+-- Seitenleiste (Schlüssel "rule_<id>", z. B. FUI:ShowOptions("module_Fader", "rule_r1")).
 
 local APP = "ForeverUI"
 
@@ -27,10 +29,11 @@ local MODE_LABELS = {
 	nocombat = L["Only out of combat"],
 	mouseover = L["On mouseover"],
 	combatmouseover = L["In combat or on mouseover"],
-	custom = L["Custom rules"],
+	custom = L["Custom conditions"],
 }
 
-local newFrameName = ""
+local newRuleFrameName = "" -- Eingabe auf der Übersichtsseite
+local newElementNames = {}  -- [Regel-ID] = Eingabe auf der Seite der Regel
 
 local function Refresh()
 	local registry = LibStub("AceConfigRegistry-3.0", true)
@@ -38,6 +41,10 @@ local function Refresh()
 		registry:NotifyChange(APP)
 	end
 	Fader:RequestUpdate()
+end
+
+local function ShowRule(id)
+	FUI:ShowOptions("module_Fader", "rule_" .. id)
 end
 
 local function ConditionValues()
@@ -48,221 +55,60 @@ local function ConditionValues()
 	return values
 end
 
-local function AddAndShow(name)
-	if not name or name == "" then return end
+-- Häufige Frames, die es gibt; bei Frames einer anderen Regel steht deren Name dahinter.
+-- exceptRuleId: Frames dieser Regel weglassen.
+local function CommonFrameValues(exceptRuleId)
+	local values = {}
+	for _, name in ipairs(COMMON_FRAMES) do
+		if Fader:FrameExists(name) then
+			local id, rule = Fader:FindRuleOf(name)
+			if not id then
+				values[name] = name
+			elseif id ~= exceptRuleId then
+				values[name] = ("%s |cff999999(%s)|r"):format(name, Fader:GetRuleName(rule))
+			end
+		end
+	end
+	return values
+end
+
+local function CheckFrame(name)
+	if not name or name == "" then return false end
 	if not Fader:FrameExists(name) then
 		FUI:Print(L["Frame %s not found."]:format(name))
-		return
+		return false
 	end
-	Fader:AddElement(name)
-	FUI:ShowOptions("module_Fader", "element_" .. name)
+	return true
+end
+
+-- Neue Regel mit diesem Frame. Gehört er schon zu einer Regel, wird stattdessen diese
+-- geöffnet (verschoben wird nur über "Element hinzufügen" auf der Seite einer Regel).
+local function CreateRuleAndShow(name)
+	if not CheckFrame(name) then return end
+	local id, rule = Fader:FindRuleOf(name)
+	if id then
+		FUI:Print(L["%s already belongs to the rule %s."]:format(name, Fader:GetRuleName(rule)))
+	else
+		id = Fader:CreateRule(name)
+	end
+	ShowRule(id)
 	Refresh()
 end
 
-local function RuleArgs(element, rule, index)
-	local condition = Fader.conditions[rule.condition]
-	return {
-		condition = {
-			type = "select",
-			order = 1,
-			name = L["Condition"],
-			values = ConditionValues,
-			sorting = Fader.conditionOrder,
-			get = function() return rule.condition end,
-			set = function(_, value)
-				rule.condition = value
-				rule.value = nil
-				Refresh()
-			end,
-		},
-		valueSelect = {
-			type = "select",
-			order = 2,
-			name = L["Value"],
-			hidden = function() return not condition or condition.value ~= "select" end,
-			values = function() return condition and condition.values or {} end,
-			get = function() return rule.value end,
-			set = function(_, value) rule.value = value; Refresh() end,
-		},
-		valueText = {
-			type = "input",
-			order = 2,
-			name = L["Value"],
-			desc = L["Names separated by commas, exactly as shown in the game."],
-			hidden = function() return not condition or condition.value ~= "text" end,
-			get = function() return rule.value end,
-			set = function(_, value) rule.value = value; Refresh() end,
-		},
-		useCurrent = {
-			type = "execute",
-			order = 3,
-			name = L["Use current"],
-			hidden = function() return not condition or not condition.current end,
-			func = function()
-				rule.value = condition.current()
-				Refresh()
-			end,
-		},
-		negate = {
-			type = "toggle",
-			order = 4,
-			name = L["Negate"],
-			desc = L["The rule applies when the condition is NOT met."],
-			get = function() return rule.negate end,
-			set = function(_, value) rule.negate = value or nil; Refresh() end,
-		},
-		alpha = {
-			type = "range",
-			order = 5,
-			name = L["Opacity"],
-			min = 0, max = 1, step = 0.05, isPercent = true,
-			get = function() return rule.alpha end,
-			set = function(_, value) rule.alpha = value; Refresh() end,
-		},
-		moveUp = {
-			type = "execute",
-			order = 6,
-			width = "half",
-			name = L["Up"],
-			disabled = index == 1,
-			func = function()
-				element.rules[index], element.rules[index - 1] = element.rules[index - 1], element.rules[index]
-				Refresh()
-			end,
-		},
-		remove = {
-			type = "execute",
-			order = 7,
-			width = "half",
-			name = L["Remove"],
-			func = function()
-				table.remove(element.rules, index)
-				Refresh()
-			end,
-		},
-	}
-end
-
-local function ElementGroup(name, element, order)
-	local args = {
-		enabled = {
-			type = "toggle",
-			order = 1,
-			name = L["Enabled"],
-			get = function() return element.enabled end,
-			set = function(_, value) element.enabled = value; Refresh() end,
-		},
-		missing = {
-			type = "description",
-			order = 2,
-			name = "|cffff8800" .. L["The frame does not exist right now (addon not loaded?)."] .. "|r",
-			hidden = function() return Fader:FrameExists(name) end,
-		},
-		mode = {
-			type = "select",
-			order = 2.5,
-			name = L["Visibility"],
-			values = MODE_LABELS,
-			sorting = Fader.MODE_ORDER,
-			get = function() return Fader:GetMode(element) end,
-			set = function(_, value) element.mode = value; Refresh() end,
-		},
-		alpha = {
-			type = "range",
-			order = 3,
-			name = function()
-				return Fader:GetMode(element) == "custom" and L["Default opacity"] or L["Opacity when visible"]
-			end,
-			desc = L["Opacity when no rule applies."],
-			hidden = function() return Fader:GetMode(element) == "never" end,
-			min = 0, max = 1, step = 0.05, isPercent = true,
-			get = function() return element.alpha end,
-			set = function(_, value) element.alpha = value; Refresh() end,
-		},
-		hiddenAlpha = {
-			type = "range",
-			order = 3.5,
-			name = L["Opacity when hidden"],
-			hidden = function()
-				local mode = Fader:GetMode(element)
-				return mode == "always" or mode == "custom"
-			end,
-			min = 0, max = 1, step = 0.05, isPercent = true,
-			get = function() return element.hiddenAlpha or 0 end,
-			set = function(_, value) element.hiddenAlpha = value; Refresh() end,
-		},
-		fadeIn = {
-			type = "range",
-			order = 4,
-			name = L["Fade in (seconds)"],
-			min = 0, max = 3, step = 0.05,
-			get = function() return element.fadeIn end,
-			set = function(_, value) element.fadeIn = value end,
-		},
-		fadeOut = {
-			type = "range",
-			order = 5,
-			name = L["Fade out (seconds)"],
-			min = 0, max = 3, step = 0.05,
-			get = function() return element.fadeOut end,
-			set = function(_, value) element.fadeOut = value end,
-		},
-		rulesHeader = {
-			type = "header",
-			order = 10,
-			name = L["Rules"],
-			hidden = function() return Fader:GetMode(element) ~= "custom" end,
-		},
-		rulesInfo = {
-			type = "description",
-			order = 11,
-			name = L["The first matching rule decides the opacity."],
-			hidden = function() return Fader:GetMode(element) ~= "custom" end,
-		},
-		addRule = {
-			type = "execute",
-			order = 1000,
-			name = L["Add rule"],
-			hidden = function() return Fader:GetMode(element) ~= "custom" end,
-			func = function()
-				Fader:AddRule(element)
-				Refresh()
-			end,
-		},
-		removeElement = {
-			type = "execute",
-			order = 1001,
-			name = L["Remove element"],
-			confirm = true,
-			func = function()
-				Fader:RemoveElement(name)
-				Refresh()
-			end,
-		},
-	}
-
-	for index, rule in ipairs(element.rules) do
-		local condition = Fader.conditions[rule.condition]
-		args["rule" .. index] = {
-			type = "group",
-			inline = true,
-			order = 20 + index,
-			name = ("%d. %s"):format(index, condition and condition.name or rule.condition),
-			hidden = function() return Fader:GetMode(element) ~= "custom" end,
-			args = RuleArgs(element, rule, index),
-		}
+-- Frame zur Regel hinzufügen; aus einer anderen Regel wird er verschoben
+local function AddToRule(id, name)
+	if not CheckFrame(name) then return end
+	local movedFrom = Fader:AddElementToRule(id, name)
+	if movedFrom then
+		FUI:Print(L["%s was moved from the rule %s."]:format(name, movedFrom))
 	end
-
-	return {
-		type = "group",
-		order = order,
-		name = name,
-		args = args,
-	}
+	Refresh()
 end
 
-function Fader:GetOptions()
-	local args = {
+-- Schaltflächen und Felder zum Hinzufügen eines Frames. onFrame(name) übernimmt ihn,
+-- getText/setText speichern die Eingabe im Namensfeld.
+local function AddFrameArgs(onFrame, exceptRuleId, getText, setText, reopen, addLabel)
+	return {
 		pick = {
 			type = "execute",
 			order = 1,
@@ -272,8 +118,8 @@ function Fader:GetOptions()
 			func = function()
 				FUI:CloseOptions()
 				Fader:StartFramePicker(function(name)
-					FUI:ShowOptions()
-					AddAndShow(name)
+					reopen()
+					onFrame(name)
 				end)
 			end,
 		},
@@ -281,50 +127,349 @@ function Fader:GetOptions()
 			type = "select",
 			order = 2,
 			name = L["Common frames"],
-			values = function()
-				local values = {}
-				for _, name in ipairs(COMMON_FRAMES) do
-					if Fader:FrameExists(name) then
-						values[name] = name
-					end
-				end
-				return values
-			end,
+			values = function() return CommonFrameValues(exceptRuleId) end,
 			get = function() return nil end,
-			set = function(_, value) AddAndShow(value) end,
+			set = function(_, value) onFrame(value) end,
 		},
 		frameName = {
 			type = "input",
 			order = 3,
 			name = L["Frame name"],
 			desc = L["Global name of the frame. /fstack shows names in the game."],
-			get = function() return newFrameName end,
-			set = function(_, value) newFrameName = strtrim(value) end,
+			get = function() return getText() end,
+			set = function(_, value) setText(strtrim(value)) end,
 		},
 		add = {
 			type = "execute",
 			order = 4,
 			width = "half",
-			name = L["Add"],
+			name = addLabel,
 			func = function()
-				AddAndShow(newFrameName)
-				newFrameName = ""
+				local name = getText()
+				setText("")
+				onFrame(name)
 			end,
 		},
-		note = {
-			type = "description",
+	}
+end
+
+local function ConditionArgs(rule, entry, index)
+	local condition = Fader.conditions[entry.condition]
+	return {
+		condition = {
+			type = "select",
+			order = 1,
+			name = L["Condition"],
+			values = ConditionValues,
+			sorting = Fader.conditionOrder,
+			get = function() return entry.condition end,
+			set = function(_, value)
+				entry.condition = value
+				entry.value = nil
+				Refresh()
+			end,
+		},
+		valueSelect = {
+			type = "select",
+			order = 2,
+			name = L["Value"],
+			hidden = function() return not condition or condition.value ~= "select" end,
+			values = function() return condition and condition.values or {} end,
+			get = function() return entry.value end,
+			set = function(_, value) entry.value = value; Refresh() end,
+		},
+		valueText = {
+			type = "input",
+			order = 2,
+			name = L["Value"],
+			desc = L["Names separated by commas, exactly as shown in the game."],
+			hidden = function() return not condition or condition.value ~= "text" end,
+			get = function() return entry.value end,
+			set = function(_, value) entry.value = value; Refresh() end,
+		},
+		useCurrent = {
+			type = "execute",
+			order = 3,
+			name = L["Use current"],
+			hidden = function() return not condition or not condition.current end,
+			func = function()
+				entry.value = condition.current()
+				Refresh()
+			end,
+		},
+		negate = {
+			type = "toggle",
+			order = 4,
+			name = L["Negate"],
+			desc = L["Applies when the condition is NOT met."],
+			get = function() return entry.negate end,
+			set = function(_, value) entry.negate = value or nil; Refresh() end,
+		},
+		alpha = {
+			type = "range",
 			order = 5,
-			name = L["Only the opacity changes, so hidden elements can still be clicked."],
+			name = L["Opacity"],
+			min = 0, max = 1, step = 0.05, isPercent = true,
+			get = function() return entry.alpha end,
+			set = function(_, value) entry.alpha = value; Refresh() end,
+		},
+		moveUp = {
+			type = "execute",
+			order = 6,
+			width = "half",
+			name = L["Up"],
+			disabled = index == 1,
+			func = function()
+				rule.conditions[index], rule.conditions[index - 1] = rule.conditions[index - 1], rule.conditions[index]
+				Refresh()
+			end,
+		},
+		remove = {
+			type = "execute",
+			order = 7,
+			width = "half",
+			name = L["Remove"],
+			func = function()
+				table.remove(rule.conditions, index)
+				Refresh()
+			end,
+		},
+	}
+end
+
+-- Seite einer Regel
+local function RuleGroup(id, rule, order)
+	local function IsCustom() return Fader:GetMode(rule) == "custom" end
+	rule.conditions = rule.conditions or {}
+
+	local args = {
+		name = {
+			type = "input",
+			order = 1,
+			name = L["Name"],
+			get = function() return Fader:GetRuleName(rule) end,
+			set = function(_, value)
+				Fader:RenameRule(id, value)
+				Refresh()
+			end,
+		},
+		enabled = {
+			type = "toggle",
+			order = 2,
+			name = L["Enabled"],
+			get = function() return rule.enabled end,
+			set = function(_, value) rule.enabled = value; Refresh() end,
+		},
+		missing = {
+			type = "description",
+			order = 2.5,
+			name = function()
+				local missing = {}
+				for _, name in ipairs(rule.elements) do
+					if not Fader:FrameExists(name) then table.insert(missing, name) end
+				end
+				return "|cffff8800" .. L["Not found right now (addon not loaded?): %s"]:format(table.concat(missing, ", ")) .. "|r"
+			end,
+			hidden = function()
+				for _, name in ipairs(rule.elements) do
+					if not Fader:FrameExists(name) then return false end
+				end
+				return true
+			end,
+		},
+		mode = {
+			type = "select",
+			order = 3,
+			name = L["Visibility"],
+			values = MODE_LABELS,
+			sorting = Fader.MODE_ORDER,
+			get = function() return Fader:GetMode(rule) end,
+			set = function(_, value) rule.mode = value; Refresh() end,
+		},
+		alpha = {
+			type = "range",
+			order = 4,
+			name = function()
+				return IsCustom() and L["Default opacity"] or L["Opacity when visible"]
+			end,
+			desc = L["Opacity when no condition applies."],
+			hidden = function() return Fader:GetMode(rule) == "never" end,
+			min = 0, max = 1, step = 0.05, isPercent = true,
+			get = function() return rule.alpha end,
+			set = function(_, value) rule.alpha = value; Refresh() end,
+		},
+		hiddenAlpha = {
+			type = "range",
+			order = 5,
+			name = L["Opacity when hidden"],
+			hidden = function()
+				local mode = Fader:GetMode(rule)
+				return mode == "always" or mode == "custom"
+			end,
+			min = 0, max = 1, step = 0.05, isPercent = true,
+			get = function() return rule.hiddenAlpha or 0 end,
+			set = function(_, value) rule.hiddenAlpha = value; Refresh() end,
+		},
+		fadeIn = {
+			type = "range",
+			order = 6,
+			name = L["Fade in (seconds)"],
+			min = 0, max = 3, step = 0.05,
+			get = function() return rule.fadeIn end,
+			set = function(_, value) rule.fadeIn = value end,
+		},
+		fadeOut = {
+			type = "range",
+			order = 7,
+			name = L["Fade out (seconds)"],
+			min = 0, max = 3, step = 0.05,
+			get = function() return rule.fadeOut end,
+			set = function(_, value) rule.fadeOut = value end,
+		},
+		conditionsHeader = {
+			type = "header",
+			order = 10,
+			name = L["Conditions"],
+			hidden = function() return not IsCustom() end,
+		},
+		conditionsInfo = {
+			type = "description",
+			order = 11,
+			name = L["The first matching condition decides the opacity."],
+			hidden = function() return not IsCustom() end,
+		},
+		addCondition = {
+			type = "execute",
+			order = 12,
+			name = L["Add condition"],
+			hidden = function() return not IsCustom() end,
+			func = function()
+				Fader:AddCondition(rule)
+				Refresh()
+			end,
+		},
+		elements = {
+			type = "group",
+			inline = true,
+			order = 500,
+			name = L["Elements"],
+			args = {
+				empty = {
+					type = "description",
+					order = 1,
+					name = L["This rule has no elements yet. Its settings are kept until you delete it."],
+					hidden = function() return #rule.elements > 0 end,
+				},
+			},
+		},
+		addElement = {
+			type = "group",
+			inline = true,
+			order = 600,
+			name = L["Add element"],
+			args = AddFrameArgs(
+				function(name) AddToRule(id, name) end,
+				id,
+				function() return newElementNames[id] or "" end,
+				function(value) newElementNames[id] = value end,
+				function() ShowRule(id) end,
+				L["Add"]
+			),
+		},
+		deleteDivider = {
+			type = "header",
+			order = 900,
+			name = "",
+		},
+		deleteRule = {
+			type = "execute",
+			order = 901,
+			name = L["Delete rule"],
+			confirm = function()
+				return L["Delete the rule %s? Its frames get their original opacity back."]:format(Fader:GetRuleName(rule))
+			end,
+			func = function()
+				Fader:DeleteRule(id)
+				newElementNames[id] = nil
+				-- Zurück zur Übersicht statt zur ersten Seite des Fensters
+				FUI:ShowOptions("module_Fader")
+				Refresh()
+			end,
 		},
 	}
 
-	local names = {}
-	for name in pairs(self.db.profile.elements) do
-		table.insert(names, name)
+	args.addElement.args.info = {
+		type = "description",
+		order = 0,
+		name = L["A frame can only belong to one rule. Adding it here moves it from its old rule."],
+	}
+
+	for index, frameName in ipairs(rule.elements) do
+		args.elements.args["element" .. index] = {
+			type = "execute",
+			order = 10 + index,
+			name = L["Remove %s"]:format(frameName),
+			desc = L["Removes the frame from this rule and restores its opacity."],
+			func = function()
+				Fader:RemoveElementFromRule(id, frameName)
+				Refresh()
+			end,
+		}
 	end
-	table.sort(names)
-	for index, name in ipairs(names) do
-		args["element_" .. name] = ElementGroup(name, self.db.profile.elements[name], 10 + index)
+
+	for index, entry in ipairs(rule.conditions) do
+		local condition = Fader.conditions[entry.condition]
+		args["condition" .. index] = {
+			type = "group",
+			inline = true,
+			order = 20 + index,
+			name = ("%d. %s"):format(index, condition and condition.name or tostring(entry.condition)),
+			hidden = function() return not IsCustom() end,
+			args = ConditionArgs(rule, entry, index),
+		}
+	end
+
+	return {
+		type = "group",
+		order = order,
+		name = Fader:GetRuleName(rule),
+		args = args,
+	}
+end
+
+function Fader:GetOptions()
+	local args = AddFrameArgs(
+		CreateRuleAndShow,
+		nil,
+		function() return newRuleFrameName end,
+		function(value) newRuleFrameName = value end,
+		function() FUI:ShowOptions() end,
+		L["Create rule"]
+	)
+	args.intro = {
+		type = "description",
+		order = 0,
+		name = L["Each rule switches all of its elements together. Choose a frame to create a new rule, then add more frames on the rule's page."],
+	}
+	args.note = {
+		type = "description",
+		order = 5,
+		name = L["Only the opacity changes, so hidden elements can still be clicked."],
+	}
+
+	-- Regeln alphabetisch nach Namen in der Seitenleiste
+	local rules = self:GetRules()
+	local ids = {}
+	for id in pairs(rules) do
+		table.insert(ids, id)
+	end
+	table.sort(ids, function(a, b)
+		local na, nb = self:GetRuleName(rules[a]):lower(), self:GetRuleName(rules[b]):lower()
+		if na ~= nb then return na < nb end
+		return tostring(a) < tostring(b)
+	end)
+	for index, id in ipairs(ids) do
+		args["rule_" .. id] = RuleGroup(id, rules[id], 10 + index)
 	end
 
 	return {

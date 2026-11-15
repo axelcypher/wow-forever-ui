@@ -46,16 +46,26 @@ Das Admin-Addon nutzt dasselbe Fenster.
 ## Sichtbarkeit (Fader)
 
 Ein Element ist ein Frame mit globalem Namen, egal ob von Blizzard oder einem Addon. Elemente
-legst du unter `/fui` > Sichtbarkeit an: per „Frame mit der Maus wählen“ (Maus über das Fenster,
-Enter; Pfeil hoch/runter wechselt zum übergeordneten Frame), aus einer Liste häufiger Frames
-(auch die Leisten-Kopien der Suite) oder per Namen (`/fstack` zeigt Namen).
+werden über benannte Sichtbarkeitsregeln gesteuert: Eine Regel schaltet alle ihre Elemente
+gemeinsam (z. B. alle Aktionsleisten), ein Element gehört zu höchstens einer Regel.
 
-Pro Element wählst du die Sichtbarkeit: immer sichtbar, immer versteckt, nur im Kampf, nur
-außerhalb des Kampfes, bei Mausberührung, im Kampf oder bei Mausberührung, oder eigene Regeln.
-Bei eigenen Regeln bestimmt die erste zutreffende Regel die Deckkraft. Bedingungen: Kampf, Ruhezone, Gebietstyp (offene
+Unter `/fui` > Sichtbarkeit legst du eine Regel an, indem du einen Frame wählst: per „Frame mit
+der Maus wählen“ (Maus über das Fenster, Enter; Pfeil hoch/runter wechselt zum übergeordneten
+Frame), aus einer Liste häufiger Frames (auch die Leisten-Kopien der Suite) oder per Namen
+(`/fstack` zeigt Namen). Die Regel heißt zunächst wie der Frame und lässt sich auf ihrer Seite
+umbenennen. Dort fügst du auf denselben Wegen weitere Frames hinzu (ein Frame aus einer anderen
+Regel wird verschoben) oder entfernst sie wieder. Eine Regel ohne Elemente bleibt erhalten;
+„Regel löschen“ gibt ihren Frames die ursprüngliche Deckkraft zurück. Einstellungen aus
+älteren Versionen (eine Einstellung je Element) werden beim Laden automatisch in je eine Regel
+umgewandelt.
+
+Pro Regel wählst du die Sichtbarkeit: immer sichtbar, immer versteckt, nur im Kampf, nur
+außerhalb des Kampfes, bei Mausberührung, im Kampf oder bei Mausberührung, oder eigene Bedingungen.
+Bei eigenen Bedingungen bestimmt die erste zutreffende die Deckkraft. Bedingungen: Kampf, Ruhezone, Gebietstyp (offene
 Welt, Dungeon, Schlachtzug, Schlachtfeld, Arena, Szenario), Gebiets- und Teilgebietsname,
 in Gebäuden, Reittier, Fliegen, Schwimmen, Bewegung, Gruppe, Schlachtzugsgruppe, Ziel,
-tot/Geist, Fahrzeug, Tarnung, AFK, Maus über dem Element, Haustierkampf. Jede Regel lässt
+tot/Geist, Fahrzeug, Tarnung, AFK, Maus über einem der Elemente (die Maus über einem Element
+blendet die ganze Gruppe ein), Haustierkampf. Jede Bedingung lässt
 sich umkehren („wenn nicht …“). Weitere Bedingungen meldet man mit
 `Fader:RegisterCondition` in `ForeverUI_Fader/Conditions.lua` an.
 

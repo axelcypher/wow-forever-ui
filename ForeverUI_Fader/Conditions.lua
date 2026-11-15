@@ -3,6 +3,8 @@ local Fader = ns.Fader
 local L = _G.ForeverUI.L
 
 -- Eingebaute Bedingungen. Weitere Addons können über ns.Fader:RegisterCondition eigene ergänzen.
+-- test(value, frame) wird je Element einer Regel aufgerufen; trifft es für eines zu, gilt
+-- die Bedingung für die ganze Regel.
 
 -- "Sturmwind, Eisenschmiede" -> passt, wenn text einer der Namen ist
 local function MatchesNameList(list, text)
@@ -135,8 +137,9 @@ Fader:RegisterCondition("afk", {
 	test = function() return UnitIsAFK("player") end,
 })
 
+-- Der Fader prüft jedes Element der Regel: die Maus über einem davon blendet die ganze Gruppe ein
 Fader:RegisterCondition("mouseover", {
-	name = L["Mouse over the element"],
+	name = L["Mouse over one of the elements"],
 	poll = true,
 	test = function(_, frame) return frame and frame:IsVisible() and frame:IsMouseOver() end,
 })

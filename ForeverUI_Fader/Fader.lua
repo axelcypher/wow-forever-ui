@@ -6,26 +6,35 @@ local L = FUI.L
 	Modul "Fader" (in den Optionen "Sichtbarkeit"): blendet UI-Elemente je nach Situation
 	weich ein und aus.
 
-	Ein Element ist ein Frame mit globalem Namen (z. B. "MinimapCluster"). Seine Sichtbarkeit
-	wählt man über mode:
+	Eine Sichtbarkeitsregel hat einen Namen und schaltet eine Gruppe von Elementen
+	gemeinsam (gleiche Ziel-Deckkraft, gleiches Ein-/Ausblenden). Ein Element ist ein Frame
+	mit globalem Namen (z. B. "MinimapCluster") und gehört zu höchstens einer Regel.
+	Die Sichtbarkeit wählt man über mode:
 		"always", "never", "combat" (nur im Kampf), "nocombat" (außerhalb des Kampfes),
 		"mouseover", "combatmouseover" (im Kampf oder bei Mausberührung) oder
-		"custom" (eigene Regeln, siehe unten).
+		"custom" (eigene Bedingungen, siehe unten).
 	Sichtbar heißt Deckkraft alpha, unsichtbar Deckkraft hiddenAlpha (Standard 0).
 
-	Bei "custom" bestimmt die erste zutreffende Regel die Deckkraft, sonst gilt alpha:
+	Bei "custom" bestimmt der erste zutreffende Eintrag in conditions die Deckkraft,
+	sonst gilt alpha:
 
-		elements["ObjectiveTrackerFrame"] = {
+		rules["r1"] = {
+			name = "Leisten",   -- Anzeigename (frei wählbar)
+			elements = { "MultiBarBottomLeft", "MultiBarBottomRight" },
 			enabled = true,
 			mode = "custom",
-			alpha = 1,          -- Deckkraft, wenn keine Regel greift
+			alpha = 1,          -- Deckkraft, wenn keine Bedingung greift
 			fadeIn = 0.3,       -- Sekunden für einen vollen Übergang 0 -> 1
 			fadeOut = 0.6,      -- Sekunden für einen vollen Übergang 1 -> 0
-			rules = {
+			conditions = {
 				{ condition = "combat", alpha = 0 },
 				{ condition = "instance", value = "raid", negate = true, alpha = 0.5 },
 			},
 		}
+
+	Eine Bedingung gilt für die Regel, wenn sie für irgendein Element der Regel zutrifft.
+	Bei "Maus über einem der Elemente" blendet also das Berühren eines Elements die ganze
+	Gruppe ein.
 
 	Der Fader ändert nur die Deckkraft (SetAlpha), das ist auch im Kampf erlaubt.
 	Ausgeblendete Elemente bleiben daher anklickbar.
@@ -36,7 +45,7 @@ Fader.title = L["Visibility"]
 Fader.description = L["Fades UI elements in and out depending on the situation (combat, zone, resting, ...)."]
 ns.Fader = Fader
 
--- Einfache Sichtbarkeits-Modi; "custom" nutzt die Regeln des Elements
+-- Einfache Sichtbarkeits-Modi; "custom" nutzt die Bedingungen der Regel
 Fader.MODES = {
 	always = {},
 	never = { hidden = true },
@@ -49,9 +58,14 @@ Fader.MODE_ORDER = { "always", "never", "combat", "nocombat", "mouseover", "comb
 
 local POLL_INTERVAL = 0.2
 
+-- Version des Datenformats im Namespace. 1 (bzw. fehlend): ein Eintrag je Frame unter
+-- profile.elements. 2: benannte Regeln mit Elementlisten unter profile.rules.
+local DATA_VERSION = 2
+
+-- Kein Standardwert für version: ein fehlender Wert heißt "altes Format, umwandeln".
 local defaults = {
 	profile = {
-		elements = {},
+		rules = {},
 	},
 }
 
@@ -64,17 +78,123 @@ Fader.conditionOrder = {}
 		name = "Im Kampf",                 -- Anzeigename
 		events = { "PLAYER_REGEN_DISABLED" }, -- Ereignisse, nach denen neu geprüft wird
 		poll = false,                      -- true: alle POLL_INTERVAL Sekunden prüfen (kein passendes Ereignis)
-		value = nil | "text" | "select",   -- braucht die Regel einen Wert?
+		value = nil | "text" | "select",   -- braucht die Bedingung einen Wert?
 		values = { key = "Anzeige" },      -- bei value = "select"
 		current = function() end,          -- optional: aktueller Wert für "Aktuellen übernehmen"
 		test = function(value, frame) return bool end,
 	}
+	test wird für jedes Element der Regel aufgerufen, bis es einmal true liefert.
 ]]
 function Fader:RegisterCondition(key, def)
 	if not self.conditions[key] then
 		table.insert(self.conditionOrder, key)
 	end
 	self.conditions[key] = def
+end
+
+-- --- Datenformat und Umwandlung --------------------------------------------------
+
+-- Freie Regel-ID ("r1", "r2", ...)
+local function FreeRuleId(rules)
+	local index = 1
+	while rules["r" .. index] ~= nil do
+		index = index + 1
+	end
+	return "r" .. index
+end
+
+-- Wandelt ein Profil des alten Formats (profile.elements[frameName] = Einstellungen) in
+-- Regeln um: eine Regel je Element, benannt nach dem Frame, mit gleichem Verhalten.
+-- Arbeitet auf der rohen Profiltabelle und darf beliebig oft laufen.
+local function MigrateProfile(profile)
+	if type(profile) ~= "table" then return end
+	local old = rawget(profile, "elements")
+	if (tonumber(rawget(profile, "version")) or 0) >= DATA_VERSION and old == nil then return end
+
+	local rules = rawget(profile, "rules")
+	if type(rules) ~= "table" then
+		rules = {}
+		profile.rules = rules
+	end
+
+	if type(old) == "table" then
+		-- Frames, die schon in einer Regel stecken, behalten diese Regel
+		local assigned = {}
+		for _, rule in pairs(rules) do
+			for _, name in ipairs(type(rule) == "table" and rule.elements or {}) do
+				assigned[name] = true
+			end
+		end
+
+		local names = {}
+		for name, element in pairs(old) do
+			if type(name) == "string" and type(element) == "table" and not assigned[name] then
+				table.insert(names, name)
+			end
+		end
+		table.sort(names)
+
+		for _, name in ipairs(names) do
+			local element = old[name]
+			local rule = {}
+			for key, value in pairs(element) do
+				rule[key] = value
+			end
+			-- Elemente ohne mode stammen aus der Zeit, als es nur eigene Regeln gab
+			rule.mode = element.mode or "custom"
+			rule.conditions = type(element.rules) == "table" and element.rules or {}
+			rule.rules = nil
+			if rule.alpha == nil then rule.alpha = 1 end
+			if rule.fadeIn == nil then rule.fadeIn = 0.3 end
+			if rule.fadeOut == nil then rule.fadeOut = 0.5 end
+			rule.name = name
+			rule.elements = { name }
+			rules[FreeRuleId(rules)] = rule
+		end
+	end
+
+	profile.elements = nil
+	profile.version = DATA_VERSION
+end
+
+-- Alle gespeicherten Profile des Namespaces umwandeln (auch nicht aktive)
+function Fader:MigrateAllProfiles()
+	local sv = self.db and self.db.sv
+	for _, profile in pairs(sv and sv.profiles or {}) do
+		MigrateProfile(profile)
+	end
+end
+
+-- Aktuelles Profil, bei Bedarf vorher umgewandelt. Fängt auch Daten ab, die erst nach
+-- dem Laden ins Profil kamen (z. B. eine Voreinstellung im alten Format).
+function Fader:GetProfile()
+	local profile = self.db.profile
+	MigrateProfile(profile)
+	return profile
+end
+
+function Fader:GetRules()
+	return self:GetProfile().rules
+end
+
+function Fader:GetRule(id)
+	return self:GetRules()[id]
+end
+
+function Fader:GetRuleName(rule)
+	if type(rule.name) == "string" and rule.name ~= "" then return rule.name end
+	return rule.elements[1] or "?"
+end
+
+-- Regel, zu der ein Frame gehört: id, rule, Position in rule.elements
+function Fader:FindRuleOf(frameName)
+	for id, rule in pairs(self:GetRules()) do
+		for index, name in ipairs(rule.elements) do
+			if name == frameName then
+				return id, rule, index
+			end
+		end
+	end
 end
 
 -- --- Animation -------------------------------------------------------------------
@@ -157,60 +277,60 @@ end
 
 -- --- Auswertung ------------------------------------------------------------------
 
-local function RuleMatches(rule, frame)
-	local condition = Fader.conditions[rule.condition]
-	if not condition then return false end
-	local ok, result = pcall(condition.test, rule.value, frame)
-	if not ok then return false end
-	return (result and true or false) ~= (rule.negate and true or false)
-end
-
-local function TestCondition(key, frame)
+-- Trifft die Bedingung für eines der Elemente zu?
+local function TestCondition(key, value, frames)
 	local condition = Fader.conditions[key]
 	if not condition then return false end
-	local ok, result = pcall(condition.test, nil, frame)
-	return ok and result and true or false
+	for _, frame in ipairs(frames) do
+		local ok, result = pcall(condition.test, value, frame)
+		if ok and result then return true end
+	end
+	return false
 end
 
--- Ältere Elemente ohne mode stammen aus der Regel-Zeit
-function Fader:GetMode(element)
-	return element.mode or "custom"
+local function EntryMatches(entry, frames)
+	return TestCondition(entry.condition, entry.value, frames) ~= (entry.negate and true or false)
 end
 
-function Fader:EvaluateElement(element, frame)
-	local mode = self:GetMode(element)
-	local definition = self.MODES[mode]
+function Fader:GetMode(rule)
+	return rule.mode or "custom"
+end
+
+-- Ziel-Deckkraft einer Regel; frames sind ihre vorhandenen Frames
+function Fader:EvaluateRule(rule, frames)
+	local alpha = rule.alpha or 1
+	local definition = self.MODES[self:GetMode(rule)]
 	if definition then
-		local hiddenAlpha = element.hiddenAlpha or 0
+		local hiddenAlpha = rule.hiddenAlpha or 0
 		if definition.hidden then return hiddenAlpha end
-		if not definition.conditions then return element.alpha end
+		if not definition.conditions then return alpha end
 		local active = false
 		for _, key in ipairs(definition.conditions) do
-			if TestCondition(key, frame) then
+			if TestCondition(key, nil, frames) then
 				active = true
 				break
 			end
 		end
 		if definition.negate then active = not active end
-		return active and element.alpha or hiddenAlpha
+		return active and alpha or hiddenAlpha
 	end
 
-	for _, rule in ipairs(element.rules) do
-		if RuleMatches(rule, frame) then
-			return rule.alpha
+	for _, entry in ipairs(rule.conditions or {}) do
+		if EntryMatches(entry, frames) then
+			return entry.alpha or alpha
 		end
 	end
-	return element.alpha
+	return alpha
 end
 
--- Braucht das Element regelmäßiges Prüfen (Maus, Fliegen, Bewegung ...)?
-function Fader:NeedsPolling(element)
-	local definition = self.MODES[self:GetMode(element)]
+-- Braucht die Regel regelmäßiges Prüfen (Maus, Fliegen, Bewegung ...)?
+function Fader:NeedsPolling(rule)
+	local definition = self.MODES[self:GetMode(rule)]
 	local keys = {}
 	if definition then
 		keys = definition.conditions or {}
 	else
-		for _, rule in ipairs(element.rules) do table.insert(keys, rule.condition) end
+		for _, entry in ipairs(rule.conditions or {}) do table.insert(keys, entry.condition) end
 	end
 	for _, key in ipairs(keys) do
 		local condition = self.conditions[key]
@@ -222,19 +342,37 @@ end
 function Fader:UpdateAll()
 	if not self:IsEnabled() then return end
 	local needsPoll = false
+	local handled = {} -- [frame] = true, in diesem Durchlauf von einer Regel gesteuert
 
-	for name, element in pairs(self.db.profile.elements) do
-		local frame = GetFrame(name)
-		if frame and element.enabled then
-			Manage(frame)
-			if self:NeedsPolling(element) then
-				needsPoll = true
+	for _, rule in pairs(self:GetRules()) do
+		if rule.enabled then
+			local frames = {}
+			for _, name in ipairs(rule.elements) do
+				local frame = GetFrame(name)
+				if frame and not handled[frame] then
+					handled[frame] = true
+					table.insert(frames, frame)
+				end
 			end
-			local target = self:EvaluateElement(element, frame)
-			targets[frame] = target
-			local duration = target > frame:GetAlpha() and element.fadeIn or element.fadeOut
-			FadeTo(frame, target, duration)
-		elseif frame and originals[frame] ~= nil then
+			if #frames > 0 then
+				if self:NeedsPolling(rule) then
+					needsPoll = true
+				end
+				local target = self:EvaluateRule(rule, frames)
+				for _, frame in ipairs(frames) do
+					Manage(frame)
+					targets[frame] = target
+					local duration = target > frame:GetAlpha() and rule.fadeIn or rule.fadeOut
+					FadeTo(frame, target, duration)
+				end
+			end
+		end
+	end
+
+	-- Frames ohne (aktive) Regel bekommen ihre alte Deckkraft zurück: entfernte Elemente,
+	-- gelöschte oder abgeschaltete Regeln, Profilwechsel
+	for frame in pairs(originals) do
+		if not handled[frame] then
 			Restore(frame)
 		end
 	end
@@ -261,27 +399,77 @@ function Fader:SetPolling(enabled)
 	end
 end
 
--- --- Elemente verwalten ----------------------------------------------------------
+-- --- Regeln verwalten ------------------------------------------------------------
 
-function Fader:AddElement(name)
-	if self.db.profile.elements[name] then return self.db.profile.elements[name] end
-	local element = { enabled = true, mode = "always", alpha = 1, hiddenAlpha = 0, fadeIn = 0.3, fadeOut = 0.5, rules = {} }
-	self.db.profile.elements[name] = element
+-- Neue Regel, optional gleich mit einem ersten Frame (dessen Name wird der Regelname).
+-- Gibt id, rule zurück.
+function Fader:CreateRule(frameName)
+	local rules = self:GetRules()
+	local id = FreeRuleId(rules)
+	local rule = {
+		enabled = true, mode = "always", alpha = 1, hiddenAlpha = 0, fadeIn = 0.3, fadeOut = 0.5,
+		conditions = {}, elements = {},
+	}
+	rules[id] = rule
+	if frameName then
+		self:AddElementToRule(id, frameName)
+	end
+	rule.name = self:DefaultRuleName(id)
 	self:RequestUpdate()
-	return element
+	return id, rule
 end
 
-function Fader:RemoveElement(name)
-	self.db.profile.elements[name] = nil
-	local frame = GetFrame(name)
-	if frame then
-		Restore(frame)
+-- Name des ersten Frames, sonst "Neue Regel N"
+function Fader:DefaultRuleName(id)
+	local rule = self:GetRule(id)
+	if rule and rule.elements[1] then return rule.elements[1] end
+	return L["New rule %d"]:format(tonumber(tostring(id):match("%d+")) or 1)
+end
+
+-- Leerer Name: zurück zum Standardnamen
+function Fader:RenameRule(id, name)
+	local rule = self:GetRule(id)
+	if not rule then return end
+	name = strtrim(name or "")
+	rule.name = name ~= "" and name or self:DefaultRuleName(id)
+end
+
+-- Löscht die Regel; ihre Frames bekommen beim nächsten Durchlauf die alte Deckkraft zurück
+function Fader:DeleteRule(id)
+	self:GetRules()[id] = nil
+	self:RequestUpdate()
+end
+
+-- Fügt einen Frame zur Regel hinzu. Steckt er schon in einer anderen Regel, wird er
+-- dorthin verschoben; Rückgabe ist dann der Name der alten Regel.
+function Fader:AddElementToRule(id, frameName)
+	local rule = self:GetRule(id)
+	if not rule or not frameName or frameName == "" then return end
+	local otherId, other, index = self:FindRuleOf(frameName)
+	if otherId == id then return end
+	if other then
+		table.remove(other.elements, index)
+	end
+	table.insert(rule.elements, frameName)
+	self:RequestUpdate()
+	return other and self:GetRuleName(other)
+end
+
+-- Entfernt einen Frame aus der Regel; die (dann leere) Regel bleibt bestehen
+function Fader:RemoveElementFromRule(id, frameName)
+	local rule = self:GetRule(id)
+	if not rule then return end
+	for index = #rule.elements, 1, -1 do
+		if rule.elements[index] == frameName then
+			table.remove(rule.elements, index)
+		end
 	end
 	self:RequestUpdate()
 end
 
-function Fader:AddRule(element)
-	table.insert(element.rules, { condition = "combat", alpha = 1 })
+function Fader:AddCondition(rule)
+	rule.conditions = rule.conditions or {}
+	table.insert(rule.conditions, { condition = "combat", alpha = 1 })
 	self:RequestUpdate()
 end
 
@@ -410,6 +598,9 @@ end
 
 function Fader:OnInitialize()
 	self.db = FUI.db:RegisterNamespace("Fader", defaults)
+	-- Gespeicherte Daten im alten Format (auch von einer Voreinstellung direkt in die
+	-- SavedVariables geschrieben) gleich beim Laden umwandeln
+	self:MigrateAllProfiles()
 	FUI.db.RegisterCallback(self, "OnProfileChanged", "OnProfileChanged")
 	FUI.db.RegisterCallback(self, "OnProfileCopied", "OnProfileChanged")
 	FUI.db.RegisterCallback(self, "OnProfileReset", "OnProfileChanged")
@@ -437,6 +628,8 @@ function Fader:OnDisable()
 end
 
 function Fader:OnProfileChanged()
+	-- Ein kopiertes Profil kann noch im alten Format sein
+	self:GetProfile()
 	for frame in pairs(originals) do
 		Restore(frame)
 	end

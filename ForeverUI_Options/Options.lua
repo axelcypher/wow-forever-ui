@@ -141,7 +141,7 @@ local function GetOptions()
 end
 
 -- Wird vom Kern über FUI:OpenOptions() aufgerufen; ... wählt optional eine Seite,
--- z. B. FUI:ShowOptions("module_Fader", "element_MinimapCluster")
+-- z. B. FUI:ShowOptions("module_Fader", "rule_r1")
 function FUI:ShowOptions(...)
 	FUI.UI:OpenConfig(APP, "Forever UI", GetOptions, ...)
 end
