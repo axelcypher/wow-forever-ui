@@ -159,6 +159,16 @@ L["DungeonJournal button"] = true
 L["Adds a button to the micro menu that opens DungeonJournal."] = true
 L["Open the dungeon journal."] = true
 L["addon not installed"] = true
+L["Action bar backgrounds"] = true
+L["Shows a background behind the chosen action bars, e.g. like the micro menu."] = true
+L["Choose a background for each action bar."] = true
+L["None"] = true
+L["Blizzard (micro menu)"] = true
+L["Blizzard (bag bar)"] = true
+L["Action bar %d"] = true
+L["Stance bar"] = true
+L["Pet bar"] = true
+L["This bar has its own frame unless you hide the bar art in Edit Mode."] = true
 
 -- Bars (ForeverUI_Bars)
 L["Bars"] = true

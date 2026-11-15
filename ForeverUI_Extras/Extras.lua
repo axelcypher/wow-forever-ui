@@ -15,7 +15,15 @@ local L = FUI.L
 			isAvailable = nil,            -- optional: false, wenn z. B. das zugehörige Addon fehlt
 			enable = function() end,      -- Feature einschalten (mehrfacher Aufruf muss gehen)
 			disable = function() end,     -- Feature ausschalten
+			defaults = nil,               -- optional: Standardwerte eigener Einstellungen
+			options = nil,                -- optional: function() return args end, eigene Optionsseite
 		})
+
+	Eigene Einstellungen liegen pro Profil unter settings[<key>] im Namespace des Moduls und
+	kommen über ns.Extras:GetFeatureSettings(key). Nach einem Profilwechsel ruft das Modul
+	enable() erneut auf, das Feature liest seine Einstellungen dann frisch.
+	options liefert AceConfig-args; sie erscheinen als eigene Seite (Unterpunkt von "Extras"
+	in der Seitenleiste), die gesperrt ist, solange das Feature aus ist.
 ]]
 
 local Extras = FUI:NewSuiteModule("Extras", "AceEvent-3.0")
@@ -41,6 +49,12 @@ function Extras:IsFeatureEnabled(key)
 	return value
 end
 
+-- Eigene Einstellungen eines Features im aktuellen Profil (nil ohne defaults).
+-- Nicht zwischenspeichern: Nach einem Profilwechsel ist es eine andere Tabelle.
+function Extras:GetFeatureSettings(key)
+	return self.db.profile.settings[key]
+end
+
 local function IsAvailable(def)
 	return not def.isAvailable or def.isAvailable()
 end
@@ -52,24 +66,35 @@ local function Run(def, method)
 	end
 end
 
+function Extras:ApplyFeature(key)
+	local def = features[key]
+	if self:IsEnabled() and self:IsFeatureEnabled(key) and IsAvailable(def) then
+		Run(def, "enable")
+	else
+		Run(def, "disable")
+	end
+end
+
 function Extras:ApplyFeatures()
 	for _, key in ipairs(featureOrder) do
-		local def = features[key]
-		if self:IsEnabled() and self:IsFeatureEnabled(key) and IsAvailable(def) then
-			Run(def, "enable")
-		else
-			Run(def, "disable")
-		end
+		self:ApplyFeature(key)
 	end
 end
 
 function Extras:SetFeatureEnabled(key, enabled)
 	self.db.profile.features[key] = enabled
-	self:ApplyFeatures()
+	self:ApplyFeature(key)
 end
 
 function Extras:OnInitialize()
-	self.db = FUI.db:RegisterNamespace("Extras", { profile = { features = {} } })
+	-- Alle Features sind zu diesem Zeitpunkt registriert (ADDON_LOADED kommt nach den Dateien)
+	local settings = {}
+	for key, def in pairs(features) do
+		if def.defaults then
+			settings[key] = def.defaults
+		end
+	end
+	self.db = FUI.db:RegisterNamespace("Extras", { profile = { features = {}, settings = settings } })
 	FUI.db.RegisterCallback(self, "OnProfileChanged", "ApplyFeatures")
 	FUI.db.RegisterCallback(self, "OnProfileCopied", "ApplyFeatures")
 	FUI.db.RegisterCallback(self, "OnProfileReset", "ApplyFeatures")
@@ -105,6 +130,25 @@ function Extras:GetOptions()
 			get = function() return self:IsFeatureEnabled(key) end,
 			set = function(_, value) self:SetFeatureEnabled(key, value) end,
 		}
+
+		-- Eigene Seite des Features (Unterpunkt in der Seitenleiste)
+		if type(def.options) == "function" then
+			local ok, featureArgs = pcall(def.options)
+			if ok and type(featureArgs) == "table" then
+				args["feature_" .. key] = {
+					type = "group",
+					order = 100 + index,
+					name = def.name,
+					desc = def.desc,
+					disabled = function()
+						return not (self:IsFeatureEnabled(key) and IsAvailable(def))
+					end,
+					args = featureArgs,
+				}
+			elseif not ok then
+				geterrorhandler()(featureArgs)
+			end
+		end
 	end
 	return {
 		type = "group",

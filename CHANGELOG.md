@@ -8,6 +8,7 @@
 - Fader: blendet Blizzard- und Addon-Fenster je nach Situation weich ein und aus, mit Frame-Auswahl per Maus
 - Extras: Knopf im Mikromenü, der die Optionen öffnet
 - Extras: Mikromenü-Knopf für DungeonJournal (nur wenn das Addon installiert ist)
+- Extras: Hintergründe für Aktionsleisten, pro Leiste wählbar aus Vorlagen (z. B. wie das Mikromenü)
 - Optionen: Module mit eigener `GetOptions()` bekommen einen eigenen Reiter
 - Leisten: 1:1-Kopien von Erfahrungs-, Zusatz- und Zauberleiste, frei verschiebbar
 - Schadensmeter: Kopfzeile unter den Balken, Liste wächst nach oben

@@ -12,3 +12,4 @@ MicroButtons.lua
 
 Features\DungeonJournalButton.lua
 Features\OptionsButton.lua
+Features\ActionBarBackgrounds.lua

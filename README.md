@@ -12,7 +12,7 @@ beliebte Addons wie BigWigs einspielt.
 | `ForeverUI_Options/` | Inhalt des Optionsfensters, `LoadOnDemand`, lädt erst bei `/fui` |
 | `ForeverUI_Skins/` | Modul „Skins“: passt fremde Addons optisch an, wenn sie geladen sind |
 | `ForeverUI_Fader/` | Modul „Sichtbarkeit“: blendet Blizzard- und Addon-Fenster je nach Situation weich ein und aus |
-| `ForeverUI_Extras/` | Modul „Extras“: ergänzt bestehende UI-Elemente, z. B. Mikromenü-Knöpfe für die Optionen und DungeonJournal |
+| `ForeverUI_Extras/` | Modul „Extras“: ergänzt bestehende UI-Elemente, z. B. Mikromenü-Knöpfe für die Optionen und DungeonJournal, Hintergründe für Aktionsleisten |
 | `ForeverUI_Bars/` | Modul „Leisten“: 1:1-Kopien von Erfahrungs-, Zusatz- und Zauberleiste, frei verschiebbar |
 | `ForeverUI_DamageMeter/` | Modul „Schadensmeter“: Kopfzeile unter den Balken, Liste wächst nach oben |
 | `ForeverUI_Admin/` | Admin-Addon für den Suite-Autor: erfasst die Voreinstellung (nicht im Paket) |
@@ -76,6 +76,18 @@ und mit dem Fader ausblenden.
   Original erst nach `/reload` zurück.
 - Noch nicht übernommen: Gewinn-/Levelaufstieg-Animationen, Partikeleffekte der Zauberleiste
   und die Stufen aufladbarer Zauber.
+
+## Hintergründe für Aktionsleisten
+
+Unter `/fui` > Extras > Hintergründe für Aktionsleisten wählst du pro Blizzard-Aktionsleiste
+(Aktionsleiste 1 bis 8, Haltungs- und Begleiterleiste) einen Hintergrund: keinen oder eine
+Vorlage. „Blizzard (Mikromenü)“ zeichnet denselben Rahmen und Hintergrund wie das Mikromenü,
+„Blizzard (Taschenleiste)“ nur den Rahmen der Taschenleiste (Atlanten und Abstände aus
+`Gethe/wow-ui-source`, Branch `forever`). Der Hintergrund ist ein eigener Frame an `UIParent`,
+an der Leiste verankert; er folgt Größe (Edit Mode: Symbolgröße, Abstand, Zeilen), Sichtbarkeit
+und Deckkraft der Leiste, auch dem Fader. Blizzards Leisten selbst bleiben unangetastet.
+Weitere Vorlagen meldet man mit `ns.ActionBarBackgrounds:RegisterPreset` in
+`ForeverUI_Extras/Features/ActionBarBackgrounds.lua` an.
 
 ## Schadensmeter
 
