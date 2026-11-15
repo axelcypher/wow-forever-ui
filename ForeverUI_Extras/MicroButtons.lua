@@ -244,13 +244,26 @@ function MicroButtons:Create(key, def)
 		StyleWithIcon(button, def.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
 	end
 
-	button:SetScript("OnMouseDown", function(self)
-		if self:IsEnabled() then SetPushed(self, true) end
+	-- Gedrückt-Zustand wie bei Blizzard (MainMenuBarMicroButtonMixin:OnMouseDown/OnMouseUp):
+	-- OnClick kommt erst nach OnMouseUp; setzt OnMouseUp den Zustand schon auf NORMAL
+	-- zurück, bleibt der Klick aus. Darum setzt OnMouseUp nur zurück, wenn kein Klick
+	-- folgt (Maus außerhalb losgelassen); sonst übernimmt das OnClick.
+	-- Nur die linke Maustaste drückt den Knopf, denn nur sie löst OnClick aus
+	-- (Standard LeftButtonUp) – sonst bliebe er nach einem Rechtsklick gedrückt.
+	button:SetScript("OnMouseDown", function(self, mouseButton)
+		if mouseButton == "LeftButton" and self:IsEnabled() then SetPushed(self, true) end
 	end)
 	button:SetScript("OnMouseUp", function(self)
+		if not self:IsMouseOver() then SetPushed(self, false) end
+	end)
+	button:SetScript("OnClick", function(self)
+		SetPushed(self, false)
+		def.onClick()
+	end)
+	-- Falls der Knopf verschwindet, während die Maustaste noch gedrückt ist
+	button:SetScript("OnHide", function(self)
 		SetPushed(self, false)
 	end)
-	button:SetScript("OnClick", function() def.onClick() end)
 	button:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText(def.title)
