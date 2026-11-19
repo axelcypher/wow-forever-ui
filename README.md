@@ -91,6 +91,16 @@ sich umkehren („wenn nicht …“). Weitere Bedingungen meldet man mit
 Pro Regel gibt es eine Verzögerung beim Ausblenden (0–10 Sekunden); kommt die Maus vorher
 zurück, bleibt die Gruppe ohne Flackern sichtbar.
 
+**Blöcke** (nur mit `ForeverUI_Blocks`): Für jeden neuen Block legt die Sichtbarkeit einmal eine
+Regel mit dem Namen des Blocks an (Modus „immer sichtbar“, ändert also nichts); löscht man sie,
+kommt sie nicht wieder. Blöcke stehen auch in der Liste häufiger Frames („Block: <Name>“). Ein
+Block als Element steuert alle seine Mitglieder; die Maus zählt auch in den Lücken zwischen ihnen
+als „über dem Block“. Vorrang: Steckt ein Mitglied selbst in einer eingeschalteten Regel, folgt
+es dieser; die Seite der Block-Regel weist darauf hin. Umbenennen des Blocks benennt seine Regel
+mit um, solange man sie nicht selbst umbenannt hat; Löschen des Blocks entfernt ihn aus allen
+Regeln (seine Regel fällt weg, wenn sie dadurch leer ist). Ohne das Addon gelten Block-Elemente
+als nicht gefunden.
+
 Der Fader ändert nur die Deckkraft (auch im Kampf erlaubt); ausgeblendete Elemente bleiben
 anklickbar.
 

@@ -55,21 +55,50 @@ local function ConditionValues()
 	return values
 end
 
--- Häufige Frames, die es gibt; bei Frames einer anderen Regel steht deren Name dahinter.
--- exceptRuleId: Frames dieser Regel weglassen.
+-- Häufige Frames, die es gibt, und Blöcke (als "Block: <Name>", Wert ist der Block-Frame);
+-- bei Elementen einer anderen Regel steht deren Name dahinter.
+-- exceptRuleId: Elemente dieser Regel weglassen.
 local function CommonFrameValues(exceptRuleId)
 	local values = {}
+	local function Add(name, label)
+		local id, rule = Fader:FindRuleOf(name)
+		if not id then
+			values[name] = label
+		elseif id ~= exceptRuleId then
+			values[name] = ("%s |cff999999(%s)|r"):format(label, Fader:GetRuleName(rule))
+		end
+	end
 	for _, name in ipairs(COMMON_FRAMES) do
 		if Fader:FrameExists(name) then
-			local id, rule = Fader:FindRuleOf(name)
-			if not id then
-				values[name] = name
-			elseif id ~= exceptRuleId then
-				values[name] = ("%s |cff999999(%s)|r"):format(name, Fader:GetRuleName(rule))
-			end
+			Add(name, name)
+		end
+	end
+	if FUI.Blocks then
+		for blockId in FUI.Blocks:IterateBlocks() do
+			local name = FUI.Blocks:GetBlockFrameName(blockId)
+			Add(name, Fader:GetElementLabel(name))
 		end
 	end
 	return values
+end
+
+-- Mitglieder der Blöcke dieser Regel, die eine andere eingeschaltete Regel direkt steuert
+-- (direkte Regeln haben Vorrang vor Blöcken): Hinweiszeilen
+local function OverriddenMemberLines(id, rule)
+	local lines = {}
+	if not FUI.Blocks then return lines end
+	for _, name in ipairs(rule.elements) do
+		for _, frame in ipairs(FUI.Blocks:GetMemberFrames(name) or {}) do
+			local memberName = frame.GetName and frame:GetName()
+			local otherId, other = nil, nil
+			if memberName then otherId, other = Fader:FindRuleOf(memberName) end
+			if otherId and otherId ~= id and other.enabled then
+				local label = FUI.Blocks.GetFrameLabel and FUI.Blocks:GetFrameLabel(memberName) or memberName
+				table.insert(lines, L["%s is controlled by the rule %s."]:format(label, Fader:GetRuleName(other)))
+			end
+		end
+	end
+	return lines
 end
 
 local function CheckFrame(name)
@@ -87,7 +116,7 @@ local function CreateRuleAndShow(name)
 	if not CheckFrame(name) then return end
 	local id, rule = Fader:FindRuleOf(name)
 	if id then
-		FUI:Print(L["%s already belongs to the rule %s."]:format(name, Fader:GetRuleName(rule)))
+		FUI:Print(L["%s already belongs to the rule %s."]:format(Fader:GetElementLabel(name), Fader:GetRuleName(rule)))
 	else
 		id = Fader:CreateRule(name)
 	end
@@ -100,7 +129,7 @@ local function AddToRule(id, name)
 	if not CheckFrame(name) then return end
 	local movedFrom = Fader:AddElementToRule(id, name)
 	if movedFrom then
-		FUI:Print(L["%s was moved from the rule %s."]:format(name, movedFrom))
+		FUI:Print(L["%s was moved from the rule %s."]:format(Fader:GetElementLabel(name), movedFrom))
 	end
 	Refresh()
 end
@@ -266,7 +295,7 @@ local function RuleGroup(id, rule, order)
 			name = function()
 				local missing = {}
 				for _, name in ipairs(rule.elements) do
-					if not Fader:FrameExists(name) then table.insert(missing, name) end
+					if not Fader:FrameExists(name) then table.insert(missing, Fader:GetElementLabel(name)) end
 				end
 				return "|cffff8800" .. L["Not found right now (addon not loaded?): %s"]:format(table.concat(missing, ", ")) .. "|r"
 			end,
@@ -389,6 +418,15 @@ local function RuleGroup(id, rule, order)
 					name = L["This rule has no elements yet. Its settings are kept until you delete it."],
 					hidden = function() return #rule.elements > 0 end,
 				},
+				-- Unter den Elementen: Mitglieder der Blöcke, die eine eigene Regel haben
+				overridden = {
+					type = "description",
+					order = 1000,
+					name = function()
+						return "|cffff8800" .. table.concat(OverriddenMemberLines(id, rule), "\n") .. "|r"
+					end,
+					hidden = function() return #OverriddenMemberLines(id, rule) == 0 end,
+				},
 			},
 		},
 		addElement = {
@@ -437,7 +475,7 @@ local function RuleGroup(id, rule, order)
 		args.elements.args["element" .. index] = {
 			type = "execute",
 			order = 10 + index,
-			name = L["Remove %s"]:format(frameName),
+			name = L["Remove %s"]:format(Fader:GetElementLabel(frameName)),
 			desc = L["Removes the frame from this rule and restores its opacity."],
 			func = function()
 				Fader:RemoveElementFromRule(id, frameName)

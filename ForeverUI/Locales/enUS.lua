@@ -208,6 +208,7 @@ L["Delete rule"] = true
 L["Delete the rule %s? Its frames get their original opacity back."] = true
 L["%s already belongs to the rule %s."] = true
 L["%s was moved from the rule %s."] = true
+L["%s is controlled by the rule %s."] = true
 
 -- Extras (ForeverUI_Extras)
 L["Extras"] = true

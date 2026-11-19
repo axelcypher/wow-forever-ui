@@ -48,6 +48,15 @@ local L = FUI.L
 
 	Der Fader ändert nur die Deckkraft (SetAlpha), das ist auch im Kampf erlaubt.
 	Ausgeblendete Elemente bleiben daher anklickbar.
+
+	Blöcke (Addon ForeverUI_Blocks, nur wenn geladen): Ein Element "ForeverUIBlock_<id>" steht
+	für alle Mitglieder des Blocks. Ausgeblendet werden die Mitglieder, nicht der (unsichtbare)
+	Block-Frame; der zählt nur beim Prüfen der Bedingungen mit, damit die Maus auch in den
+	Lücken zwischen den Mitgliedern als "über dem Block" gilt. Vorrang: Steckt ein Mitglied
+	selbst in einer eingeschalteten Regel, folgt es dieser und nicht der Regel des Blocks.
+	Für jeden neuen Block legt der Fader einmal eine Regel an (Modus "immer", rule.block = id,
+	rule.blockName = Blockname beim letzten Abgleich); löscht man sie, kommt sie nicht wieder.
+	Ohne das Addon gelten Block-Elemente als fehlende Frames.
 ]]
 
 local Fader = FUI:NewSuiteModule("Fader", "AceEvent-3.0")
@@ -193,7 +202,32 @@ end
 
 function Fader:GetRuleName(rule)
 	if type(rule.name) == "string" and rule.name ~= "" then return rule.name end
-	return rule.elements[1] or "?"
+	return rule.elements[1] and self:GetElementLabel(rule.elements[1]) or "?"
+end
+
+-- --- Blöcke (Addon ForeverUI_Blocks) ---------------------------------------------
+-- FUI.Blocks gibt es nur, wenn das Addon geladen ist; ohne es sind Block-Elemente
+-- gewöhnliche (fehlende) Frame-Namen.
+
+-- Block-ID eines Elementnamens "ForeverUIBlock_<id>" (auch für Blöcke, die es im aktiven
+-- Profil nicht gibt), sonst nil
+local function GetBlockId(name)
+	local Blocks = FUI.Blocks
+	return Blocks and Blocks:GetBlockIdForFrameName(name) or nil
+end
+
+-- Block-ID, wenn name der Frame eines Blocks im aktiven Profil ist
+function Fader:GetExistingBlockId(name)
+	local id = GetBlockId(name)
+	if id and FUI.Blocks:GetBlock(id) then return id end
+end
+
+-- Anzeigename eines Elements: "Block: <Name>" für Blöcke, sonst der Frame-Name
+function Fader:GetElementLabel(name)
+	if FUI.Blocks then
+		return (FUI.Blocks:GetDisplayName(name))
+	end
+	return name
 end
 
 -- Regel, zu der ein Frame gehört: id, rule, Position in rule.elements
@@ -420,30 +454,69 @@ function Fader:UpdateAll()
 	local needsPoll = false
 	local handled = {} -- [frame] = true, in diesem Durchlauf von einer Regel gesteuert
 	local active = {}  -- [Regel-ID] = true, in diesem Durchlauf ausgewertet
+	local rules = self:GetRules()
+	-- [Regel-ID] = { frames = Frames zum Ausblenden, testFrames = Frames zum Prüfen der
+	-- Bedingungen (frames + Block-Frames), blocks = Namen der Block-Elemente }
+	local work = {}
 
-	for id, rule in pairs(self:GetRules()) do
+	-- Durchgang 1: direkte Elemente aller eingeschalteten Regeln. Sie haben Vorrang vor
+	-- Blöcken: ein Frame mit eigener Regel folgt dieser, auch wenn er in einem Block steckt.
+	for id, rule in pairs(rules) do
 		if rule.enabled then
-			local frames = {}
+			local entry = { frames = {}, blocks = {} }
+			work[id] = entry
 			for _, name in ipairs(rule.elements) do
-				local frame = GetFrame(name)
-				if frame and not handled[frame] then
-					handled[frame] = true
-					table.insert(frames, frame)
+				if GetBlockId(name) then
+					table.insert(entry.blocks, name)
+				else
+					local frame = GetFrame(name)
+					if frame and not handled[frame] then
+						handled[frame] = true
+						table.insert(entry.frames, frame)
+					end
 				end
 			end
-			if #frames > 0 then
-				active[id] = true
-				if self:NeedsPolling(rule) then
-					needsPoll = true
+		end
+	end
+
+	-- Durchgang 2: Blöcke durch ihre Mitglieder ersetzen (ohne Frames aus Durchgang 1).
+	-- Der Block-Frame selbst wird nie ausgeblendet, zählt aber beim Prüfen mit (Maus über
+	-- den Lücken zwischen den Mitgliedern).
+	for _, entry in pairs(work) do
+		local testFrames = {}
+		for _, frame in ipairs(entry.frames) do
+			table.insert(testFrames, frame)
+		end
+		for _, name in ipairs(entry.blocks) do
+			for _, frame in ipairs(FUI.Blocks:GetMemberFrames(name) or {}) do
+				if not handled[frame] then
+					handled[frame] = true
+					table.insert(entry.frames, frame)
+					table.insert(testFrames, frame)
 				end
-				local target = ResolveRuleTarget(id, rule, frames, self:EvaluateRule(rule, frames))
-				ruleTargets[id] = target
-				for _, frame in ipairs(frames) do
-					Manage(frame)
-					targets[frame] = target
-					local duration = target > frame:GetAlpha() and rule.fadeIn or rule.fadeOut
-					FadeTo(frame, target, duration)
-				end
+			end
+			local blockFrame = GetFrame(name)
+			if blockFrame then
+				table.insert(testFrames, blockFrame)
+			end
+		end
+		entry.testFrames = testFrames
+	end
+
+	for id, entry in pairs(work) do
+		local rule, frames = rules[id], entry.frames
+		if #frames > 0 then
+			active[id] = true
+			if self:NeedsPolling(rule) then
+				needsPoll = true
+			end
+			local target = ResolveRuleTarget(id, rule, frames, self:EvaluateRule(rule, entry.testFrames))
+			ruleTargets[id] = target
+			for _, frame in ipairs(frames) do
+				Manage(frame)
+				targets[frame] = target
+				local duration = target > frame:GetAlpha() and rule.fadeIn or rule.fadeOut
+				FadeTo(frame, target, duration)
 			end
 		end
 	end
@@ -509,10 +582,10 @@ function Fader:CreateRule(frameName)
 	return id, rule
 end
 
--- Name des ersten Frames, sonst "Neue Regel N"
+-- Name des ersten Frames (bei Blöcken "Block: <Name>"), sonst "Neue Regel N"
 function Fader:DefaultRuleName(id)
 	local rule = self:GetRule(id)
-	if rule and rule.elements[1] then return rule.elements[1] end
+	if rule and rule.elements[1] then return self:GetElementLabel(rule.elements[1]) end
 	return L["New rule %d"]:format(tonumber(tostring(id):match("%d+")) or 1)
 end
 
@@ -564,8 +637,144 @@ function Fader:AddCondition(rule)
 	self:RequestUpdate()
 end
 
+-- Block-Elemente gelten als vorhanden, solange es den Block im Profil gibt (auch ohne
+-- Mitglieder oder wenn er aus ist); ohne das Addon Blocks fehlen sie
 function Fader:FrameExists(name)
+	if GetBlockId(name) then
+		return self:GetExistingBlockId(name) ~= nil
+	end
 	return GetFrame(name) ~= nil
+end
+
+-- --- Regeln für Blöcke -----------------------------------------------------------
+
+-- Optionsfenster neu aufbauen, falls offen (Regeln oder Blocknamen haben sich geändert)
+local function RefreshOptions()
+	if FUI.UI and FUI.UI.RefreshConfig then
+		FUI.UI:RefreshConfig("ForeverUI")
+	end
+end
+
+-- Legt die Regel für einen Block an, einmal je Block (danach merkt sich der Block das).
+-- Steckt der Block schon in einer Regel, entsteht keine zweite. true, wenn etwas geschah.
+function Fader:CreateBlockRule(blockId)
+	local Blocks = FUI.Blocks
+	if not (Blocks and blockId and Blocks:NeedsAutoRule(blockId)) then return false end
+	local frameName = Blocks:GetBlockFrameName(blockId)
+	if not self:FindRuleOf(frameName) then
+		local name = Blocks:GetBlockName(blockId)
+		-- Modus "immer": ändert nichts Sichtbares, bis man die Regel einstellt
+		local _, rule = self:CreateRule(frameName)
+		rule.mode = "always"
+		rule.name = name
+		rule.block = blockId
+		rule.blockName = name
+	end
+	Blocks:MarkAutoRule(blockId)
+	return true
+end
+
+-- Block umbenannt: Regeln des Blocks folgen, solange man sie nicht selbst umbenannt hat
+-- (ihr Name ist noch der Blockname vom letzten Abgleich oder leer)
+function Fader:RenameBlockRules(blockId)
+	local Blocks = FUI.Blocks
+	if not (Blocks and blockId) then return false end
+	local newName = Blocks:GetBlockName(blockId)
+	local changed = false
+	for _, rule in pairs(self:GetRules()) do
+		if rule.block == blockId then
+			if type(rule.name) ~= "string" or rule.name == "" or rule.name == rule.blockName then
+				rule.name = newName
+				changed = true
+			end
+			rule.blockName = newName
+		end
+	end
+	return changed
+end
+
+-- Block gelöscht: sein Element aus allen Regeln entfernen; die Regel des Blocks fällt weg,
+-- wenn sie dadurch leer ist, sonst verliert sie nur die Verbindung zum Block (eine neue
+-- Block-ID gleichen Namens soll sie nicht umbenennen)
+function Fader:RemoveBlockFromRules(blockId)
+	if not blockId then return false end
+	local frameName = FUI.Blocks and FUI.Blocks:GetBlockFrameName(blockId) or ("ForeverUIBlock_" .. tostring(blockId))
+	local changed = false
+	for id, rule in pairs(self:GetRules()) do
+		for index = #rule.elements, 1, -1 do
+			if rule.elements[index] == frameName then
+				table.remove(rule.elements, index)
+				changed = true
+			end
+		end
+		if rule.block == blockId then
+			rule.block = nil
+			rule.blockName = nil
+			changed = true
+			if #rule.elements == 0 then
+				self:DeleteRule(id) -- Zuweisen von nil während pairs ist erlaubt
+			end
+		end
+	end
+	self:RequestUpdate()
+	return changed
+end
+
+-- Abgleich mit allen Blöcken des Profils (beim Einschalten, nach Profilwechsel): Verweise
+-- auf Blöcke, die es nicht mehr gibt (gelöscht, während die Sichtbarkeit aus war), wie
+-- beim Löschen entfernen und fehlende Regeln für neue Blöcke anlegen
+function Fader:SyncBlocks()
+	local Blocks = FUI.Blocks
+	if not (Blocks and Blocks.db) then return false end
+	local changed = false
+
+	local stale = {}
+	for _, rule in pairs(self:GetRules()) do
+		for _, name in ipairs(rule.elements) do
+			local blockId = Blocks:GetBlockIdForFrameName(name)
+			if blockId and not Blocks:GetBlock(blockId) then stale[blockId] = true end
+		end
+		if rule.block ~= nil and not Blocks:GetBlock(rule.block) then stale[rule.block] = true end
+	end
+	for blockId in pairs(stale) do
+		if self:RemoveBlockFromRules(blockId) then changed = true end
+	end
+
+	for blockId in Blocks:IterateBlocks() do
+		if self:CreateBlockRule(blockId) then changed = true end
+	end
+	return changed
+end
+
+-- Nachricht FUI.MSG_BLOCKS_CHANGED (action, id) aus ForeverUI_Blocks
+function Fader:OnBlocksChanged(_, action, blockId)
+	if not FUI.Blocks then return end
+	if action == "create" then
+		self:CreateBlockRule(blockId)
+	elseif action == "rename" then
+		self:RenameBlockRules(blockId)
+	elseif action == "delete" then
+		self:RemoveBlockFromRules(blockId)
+	elseif action == "all" then
+		self:SyncBlocks()
+	end
+	-- "members" und alle anderen: Mitglieder neu einlesen
+	self:RequestUpdate()
+	-- Auch ohne Regeländerung: Anzeigenamen "Block: <Name>" und Hinweise können sich ändern
+	RefreshOptions()
+end
+
+-- Blöcke übernehmen neue Mitglieder in ihrem eigenen Abgleich im nächsten Frame (z. B. nach
+-- ADDON_LOADED) und melden das nicht: kurz danach noch einmal auswerten
+function Fader:OnLoadEvent()
+	self:RequestUpdate()
+	if FUI.Blocks and not self.lateUpdatePending then
+		self.lateUpdatePending = true
+		C_Timer.After(0.1, function()
+			self.lateUpdatePending = false
+			self:UpdateAll()
+		end)
+	end
 end
 
 -- --- Frame-Auswahl per Maus ------------------------------------------------------
@@ -589,16 +798,24 @@ function Fader:OnInitialize()
 end
 
 function Fader:OnEnable()
-	local events = { ADDON_LOADED = true, PLAYER_ENTERING_WORLD = true }
+	local events = {}
 	for _, condition in pairs(self.conditions) do
 		for _, event in ipairs(condition.events or {}) do
 			events[event] = true
 		end
 	end
+	events.ADDON_LOADED, events.PLAYER_ENTERING_WORLD = nil, nil
 	for event in pairs(events) do
 		-- Unbekannte Ereignisse (anderer Client-Stand) würden sonst einen Fehler werfen
 		pcall(self.RegisterEvent, self, event, "RequestUpdate")
 	end
+	self:RegisterEvent("ADDON_LOADED", "OnLoadEvent")
+	self:RegisterEvent("PLAYER_ENTERING_WORLD", "OnLoadEvent")
+
+	-- Blöcke: Nachricht kommt nur, wenn ForeverUI_Blocks geladen ist; Regeln für Blöcke,
+	-- die entstanden, während die Sichtbarkeit aus war, jetzt anlegen
+	self:RegisterMessage(FUI.MSG_BLOCKS_CHANGED or "FOREVERUI_BLOCKS_CHANGED", "OnBlocksChanged")
+	if self:SyncBlocks() then RefreshOptions() end
 	self:RequestUpdate()
 end
 

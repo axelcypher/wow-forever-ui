@@ -209,6 +209,7 @@ L["Delete rule"] = "Regel löschen"
 L["Delete the rule %s? Its frames get their original opacity back."] = "Regel %s löschen? Ihre Frames bekommen ihre ursprüngliche Deckkraft zurück."
 L["%s already belongs to the rule %s."] = "%s gehört schon zur Regel %s."
 L["%s was moved from the rule %s."] = "%s wurde aus der Regel %s verschoben."
+L["%s is controlled by the rule %s."] = "%s wird von der Regel %s gesteuert."
 
 -- Extras (ForeverUI_Extras)
 L["Extras"] = "Extras"
