@@ -12,7 +12,7 @@ beliebte Addons wie BigWigs einspielt.
 | `ForeverUI_Options/` | Inhalt des Optionsfensters, `LoadOnDemand`, lädt erst bei `/fui` |
 | `ForeverUI_Skins/` | Modul „Skins“: passt fremde Addons optisch an, wenn sie geladen sind |
 | `ForeverUI_Fader/` | Modul „Sichtbarkeit“: blendet Blizzard- und Addon-Fenster je nach Situation weich ein und aus |
-| `ForeverUI_Extras/` | Modul „Extras“: ergänzt bestehende UI-Elemente, z. B. Mikromenü-Knöpfe für die Optionen und DungeonJournal, Hintergründe für Aktionsleisten, Aufsitz-Knopf |
+| `ForeverUI_Extras/` | Modul „Extras“: ergänzt bestehende UI-Elemente, z. B. Mikromenü-Knöpfe für die Optionen und DungeonJournal, Hintergründe für Aktionsleisten, Aufsitz-Knopf, neue Zauberränge auf die Aktionsleisten übernehmen |
 | `ForeverUI_Bars/` | Modul „Leisten“: 1:1-Kopien von Erfahrungs-, Zusatz- und Zauberleiste, frei verschiebbar |
 | `ForeverUI_DamageMeter/` | Modul „Schadensmeter“: Kopfzeile unter den Balken, Liste wächst nach oben |
 | `ForeverUI_Blocks/` | Modul „Blöcke“: fasst mehrere UI-Elemente zu Blöcken zusammen, die sich als Ganzes verschieben |
@@ -239,6 +239,18 @@ fest; sie steht dann auch auf dem Knopf. Technisch ist der Knopf ein sicherer Ma
 außerhalb des Kampfes neu gebaut; Änderungen im Kampf greifen danach. Die Auswahl von Reittier
 und Ausweichfähigkeit läuft über `ResolveMount()` und `ResolveFallback()`, dort setzt später
 ein Regelsystem an.
+
+## Neue Zauberränge auf Aktionsleisten
+
+Lernst du einen neuen Zauberrang (meist beim Lehrer), sucht das Feature (Extras > Neue
+Zauberränge auf Aktionsleisten, standardmäßig an) auf deinen Aktionsleisten nach niedrigeren
+Rängen desselben Zaubers. Einstellung „Wenn ein neuer Rang gelernt wird“: **Nachfragen**
+(Standard; ein Dialog listet die Zauber, z. B. „Frostblitz (Rang 3 auf 4): 2 Plätze“, mit
+„Ersetzen“ und „Behalten“, Esc = Behalten), **Automatisch ersetzen** (mit Hinweis im Chat) oder
+**Nie**. Mehrere Ränge eines Lehrerbesuchs ergeben eine Abfrage. Im Kampf wird nichts geändert:
+im Kampf gelernte Ränge werden danach abgefragt, „Ersetzen“ im Kampf greift nach dem Kampf.
+Ersetzt werden nur Plätze, die noch den alten Rang tragen (Aktionsplätze 1–120 und 145–180,
+nicht die Begleiterleiste). Code: `ForeverUI_Extras/Features/SpellRankUpdate.lua`.
 
 ## Schadensmeter
 

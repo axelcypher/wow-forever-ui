@@ -14,3 +14,4 @@ Features\DungeonJournalButton.lua
 Features\OptionsButton.lua
 Features\ActionBarBackgrounds.lua
 Features\MountButton.lua
+Features\SpellRankUpdate.lua

@@ -268,6 +268,26 @@ L["Mount: %s"] = true
 L["Fallback: %s"] = true
 L["Key: %s"] = true
 
+-- New spell ranks (ForeverUI_Extras/Features/SpellRankUpdate.lua)
+L["New spell ranks on action bars"] = true
+L["Offers to replace lower spell ranks on your action bars when you learn a new rank."] = true
+L["When you learn a new spell rank, Forever UI looks for lower ranks of the same spell on your action bars (not on the pet bar) and replaces them with the new rank. Nothing is changed in combat; it happens after combat."] = true
+L["When a new rank is learned"] = true
+L["Ask: a dialog lists the spells and their action slots. Replace automatically: without asking, with a note in chat."] = true
+L["Ask"] = true
+L["Replace automatically"] = true
+L["Never"] = true
+L["You learned new spell ranks. Replace the lower ranks on your action bars?"] = true
+L["%s (rank %s to %s)"] = true
+L["%s: 1 slot"] = true
+L["%s: %d slots"] = true
+L["and %d more"] = true
+L["Replace"] = true
+L["Keep"] = true
+L["Your action bars will be updated to the new spell ranks after combat."] = true
+L["1 action slot updated to a new spell rank."] = true
+L["%d action slots updated to new spell ranks."] = true
+
 -- Positions (Core/Positions.lua)
 L["Top left"] = true
 L["Top"] = true
