@@ -183,6 +183,43 @@ L["Stance bar"] = true
 L["Pet bar"] = true
 L["This bar has its own frame unless you hide the bar art in Edit Mode."] = true
 
+-- Mount button (ForeverUI_Extras/Features/MountButton.lua)
+L["Mount button"] = true
+L["Adds a button that mounts up, or uses your class's movement ability where mounting is not possible."] = true
+L["Mount up"] = true
+L["A button that mounts up. Where mounting is not possible (indoors, in combat, while swimming, without a mount) it uses the fallback ability instead."] = true
+L["Bind a key under Esc > Options > Keybindings > AddOns. Move the button with the sliders below or in Edit Mode."] = true
+L["Changes to the mount button are applied after combat."] = true
+L["Show button"] = true
+L["The keybinding works even when the button is hidden."] = true
+L["Frame"] = true
+L["Action button"] = true
+L["With an action bar background the action button frame stays and the background is drawn around the button like around a bar."] = true
+L["Mount"] = true
+L["Only mounts this character has collected are listed."] = true
+L["not available on this character"] = true
+L["Fallback ability"] = true
+L["Used where mounting is not possible: indoors, in combat, while swimming or without a mount."] = true
+L["Class ability"] = true
+L["Custom spell"] = true
+L["Spell name or ID"] = true
+L["Enter a spell name or ID."] = true
+L["No spell found for: %s"] = true
+L["Spell: %s (known)"] = true
+L["Spell: %s (not known)"] = true
+L["Class ability of this character: %s"] = true
+L["none learned yet"] = true
+L["Current macro:"] = true
+L["Position"] = true
+L["Click: dismount"] = true
+L["Click: summon %s"] = true
+L["Click: cast %s"] = true
+L["No mount and no fallback ability set. Choose them in the options."] = true
+L["Nothing to cast here right now."] = true
+L["Mount: %s"] = true
+L["Fallback: %s"] = true
+L["Key: %s"] = true
+
 -- Positions (Core/Positions.lua)
 L["Top left"] = true
 L["Top"] = true

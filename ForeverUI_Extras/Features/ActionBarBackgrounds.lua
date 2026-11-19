@@ -79,6 +79,31 @@ function Backgrounds:RegisterPreset(key, def)
 	presets[key] = def
 end
 
+-- Zugriff für andere Features (z. B. den Rahmen des Aufsitz-Knopfs).
+-- for key, name in Backgrounds:IteratePresets() do ... end – in Anmelde-Reihenfolge
+function Backgrounds:IteratePresets()
+	local index = 0
+	return function()
+		index = index + 1
+		local key = presetOrder[index]
+		if key then
+			return key, presets[key].name
+		end
+	end
+end
+
+function Backgrounds:HasPreset(key)
+	return key ~= nil and presets[key] ~= nil
+end
+
+-- Baut die Grafik einer Vorlage auf einem eigenen Frame und liefert ihre Regions
+-- (nil bei unbekannter Vorlage). Einmal pro Frame und Vorlage aufrufen.
+function Backgrounds:BuildPreset(key, frame)
+	local def = presets[key]
+	if not def then return nil end
+	return def.build(frame) or {}
+end
+
 -- Rahmen wie Blizzards Mikromenü (Blizzard_MicroMenu/Camelot/MainMenuBarMicroMenu.xml):
 -- BorderArt 8 Pixel um den Inhalt, darauf verankert BackgroundArt.
 Backgrounds:RegisterPreset("microMenu", {
@@ -137,7 +162,7 @@ local function UpdateHolder(holder)
 	local presetKey = GetPresetKey(holder.def)
 
 	if presetKey and not holder.regions[presetKey] then
-		holder.regions[presetKey] = presets[presetKey].build(holder) or {}
+		holder.regions[presetKey] = Backgrounds:BuildPreset(presetKey, holder)
 	end
 	for key, regions in pairs(holder.regions) do
 		for _, region in ipairs(regions) do

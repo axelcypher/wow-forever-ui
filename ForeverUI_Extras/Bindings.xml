@@ -1,0 +1,4 @@
+<Bindings>
+	<!-- Aufsitz-Knopf (Features/MountButton.lua); Namen setzt die Lua-Datei (BINDING_HEADER_FOREVERUI, BINDING_NAME_...) -->
+	<Binding name="CLICK ForeverUIMountButton:LeftButton" header="FOREVERUI" category="ADDONS"/>
+</Bindings>

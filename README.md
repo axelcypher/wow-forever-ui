@@ -12,7 +12,7 @@ beliebte Addons wie BigWigs einspielt.
 | `ForeverUI_Options/` | Inhalt des Optionsfensters, `LoadOnDemand`, lädt erst bei `/fui` |
 | `ForeverUI_Skins/` | Modul „Skins“: passt fremde Addons optisch an, wenn sie geladen sind |
 | `ForeverUI_Fader/` | Modul „Sichtbarkeit“: blendet Blizzard- und Addon-Fenster je nach Situation weich ein und aus |
-| `ForeverUI_Extras/` | Modul „Extras“: ergänzt bestehende UI-Elemente, z. B. Mikromenü-Knöpfe für die Optionen und DungeonJournal, Hintergründe für Aktionsleisten |
+| `ForeverUI_Extras/` | Modul „Extras“: ergänzt bestehende UI-Elemente, z. B. Mikromenü-Knöpfe für die Optionen und DungeonJournal, Hintergründe für Aktionsleisten, Aufsitz-Knopf |
 | `ForeverUI_Bars/` | Modul „Leisten“: 1:1-Kopien von Erfahrungs-, Zusatz- und Zauberleiste, frei verschiebbar |
 | `ForeverUI_DamageMeter/` | Modul „Schadensmeter“: Kopfzeile unter den Balken, Liste wächst nach oben |
 | `ForeverUI_Admin/` | Admin-Addon für den Suite-Autor: erfasst die Voreinstellung (nicht im Paket) |
@@ -113,6 +113,35 @@ an der Leiste verankert; er folgt Größe (Edit Mode: Symbolgröße, Abstand, Ze
 und Deckkraft der Leiste, auch dem Fader. Blizzards Leisten selbst bleiben unangetastet.
 Weitere Vorlagen meldet man mit `ns.ActionBarBackgrounds:RegisterPreset` in
 `ForeverUI_Extras/Features/ActionBarBackgrounds.lua` an.
+
+## Aufsitz-Knopf
+
+Ein Knopf (Extras > Aufsitz-Knopf), der aufsitzt. Wo kein Reittier geht (in Gebäuden, im Kampf,
+beim Schwimmen, ohne Reittier oder ohne Reitfertigkeit), wirkt er stattdessen die
+Ausweichfähigkeit; ist man schon aufgesessen, sitzt er ab. Einstellungen unter `/fui` > Extras >
+Aufsitz-Knopf:
+
+- **Knopf anzeigen**: blendet den sichtbaren Knopf aus; die Tastenbelegung funktioniert weiter.
+- **Rahmen**: „Aktionsknopf“ (Standard), „Keiner“ (nur das Symbol) oder einer der Hintergründe
+  der Aktionsleisten (Mikromenü, Taschenleiste), der zusätzlich wie an einer Leiste um den Knopf
+  liegt; wirkt sofort, auch im Kampf.
+- **Reittier**: eines der Reittiere, die der Charakter gesammelt hat (Standard: keins).
+- **Ausweichfähigkeit**: „Klassenfähigkeit“ (Standard), „Keine“ oder „Eigener Zauber“ (Name
+  oder ID). Klassenfähigkeiten: Druide Wasser-, Reise- bzw. Katzengestalt, Schamane
+  Geisterwolf, Jäger Aspekt des Geparden, Schurke Sprinten, Magier Blinzeln; die übrigen Klassen
+  haben keine (Klassenreittiere von Paladin und Hexenmeister stehen in der Reittierliste).
+  Genutzt wird nur, was der Charakter gelernt hat. Die Tabelle steht oben in
+  `ForeverUI_Extras/Features/MountButton.lua`.
+- **Position** und **Skalierung**: Regler auf der Seite oder im Edit Mode (Knopf anklicken und ziehen).
+
+Eine Taste legst du unter Esc > Optionen > Tastaturbelegung > AddOns > „Forever UI: Aufsitzen“
+fest; sie steht dann auch auf dem Knopf. Technisch ist der Knopf ein sicherer Makro-Knopf
+(`ForeverUIMountButton`, auch im Fader wählbar) mit
+`/dismount [mounted]`, `/stopmacro [mounted]` und
+`/cast [outdoors,nocombat,noswimming] <Reittier>; <Ausweichfähigkeit>`. Das Makro wird nur
+außerhalb des Kampfes neu gebaut; Änderungen im Kampf greifen danach. Die Auswahl von Reittier
+und Ausweichfähigkeit läuft über `ResolveMount()` und `ResolveFallback()`, dort setzt später
+ein Regelsystem an.
 
 ## Schadensmeter
 
