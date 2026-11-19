@@ -20,7 +20,7 @@ local function ModuleArgs()
 		args[name] = {
 			type = "toggle",
 			order = order,
-			width = "full",
+			width = "normal", -- zwei Module je Zeile
 			name = module.title or name,
 			desc = module.description,
 			get = function() return FUI:IsModuleEnabledInProfile(name) end,
@@ -54,7 +54,7 @@ local function AddonProfileArgs()
 				status = {
 					type = "description",
 					order = 1,
-					width = "double",
+					width = "normal", -- [Status][Anwenden] in einer Zeile
 					name = function()
 						if not FUI:IsAddonProfileAvailable(def) then
 							return L["Not installed"]

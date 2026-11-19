@@ -108,7 +108,7 @@ local function GetOptions()
 		addonArgs[entry.folder] = {
 			type = "toggle",
 			order = index,
-			width = "full",
+			width = "normal", -- zwei Addons je Zeile
 			name = installed and entry.title or (entry.title .. " |cff999999(" .. L["addon not installed"] .. ")|r"),
 			desc = DescribeAddon(entry),
 			disabled = not installed or not entry.settings,

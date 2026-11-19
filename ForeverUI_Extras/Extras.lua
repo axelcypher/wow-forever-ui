@@ -120,7 +120,7 @@ function Extras:GetOptions()
 		args[key] = {
 			type = "toggle",
 			order = index,
-			width = "full",
+			width = "normal", -- zwei Features je Zeile
 			name = function()
 				if IsAvailable(def) then return def.name end
 				return def.name .. " |cff999999(" .. L["addon not installed"] .. ")|r"

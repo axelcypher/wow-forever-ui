@@ -687,6 +687,8 @@ local function FrameSorting()
 	return sorting
 end
 
+-- Im Raster: Info / [Knopf anzeigen][Größe] / [Rahmen][Reittier] / [Ausweichfähigkeit][Zauber]
+-- / Infotexte / Position: [Ankerpunkt][Zurücksetzen] / [Horizontal][Vertikal]
 local function Options()
 	return {
 		info = {
@@ -704,6 +706,7 @@ local function Options()
 		show = {
 			type = "toggle",
 			order = 1,
+			width = "normal",
 			name = L["Show button"],
 			desc = L["The keybinding works even when the button is hidden."],
 			get = function() return Settings().show ~= false end,

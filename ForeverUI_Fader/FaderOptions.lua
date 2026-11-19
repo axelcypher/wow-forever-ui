@@ -112,7 +112,6 @@ local function AddFrameArgs(onFrame, exceptRuleId, getText, setText, reopen, add
 		pick = {
 			type = "execute",
 			order = 1,
-			width = "double",
 			name = L["Pick a frame with the mouse"],
 			desc = L["Works for Blizzard and addon windows. Hover over the window and press Enter."],
 			func = function()
@@ -245,7 +244,7 @@ local function RuleGroup(id, rule, order)
 	local args = {
 		name = {
 			type = "input",
-			order = 1,
+			order = 2,
 			name = L["Name"],
 			get = function() return Fader:GetRuleName(rule) end,
 			set = function(_, value)
@@ -255,14 +254,15 @@ local function RuleGroup(id, rule, order)
 		},
 		enabled = {
 			type = "toggle",
-			order = 2,
+			order = 1,
+			width = "full",
 			name = L["Enabled"],
 			get = function() return rule.enabled end,
 			set = function(_, value) rule.enabled = value; Refresh() end,
 		},
 		missing = {
 			type = "description",
-			order = 2.5,
+			order = 1.5,
 			name = function()
 				local missing = {}
 				for _, name in ipairs(rule.elements) do
@@ -309,6 +309,19 @@ local function RuleGroup(id, rule, order)
 			min = 0, max = 1, step = 0.05, isPercent = true,
 			get = function() return rule.hiddenAlpha or 0 end,
 			set = function(_, value) rule.hiddenAlpha = value; Refresh() end,
+		},
+		-- Unsichtbarer Platzhalter neben dem einzelnen Deckkraft-Regler, wenn der andere
+		-- versteckt ist: so rücken die Einblend-Regler nicht in dessen Zeile, die Paare
+		-- bleiben erhalten (niedriger als der Regler, macht die Zeile also nicht höher)
+		opacityFiller = {
+			type = "description",
+			order = 5.5,
+			width = "normal",
+			name = "",
+			hidden = function()
+				local mode = Fader:GetMode(rule)
+				return mode ~= "never" and mode ~= "always" and mode ~= "custom"
+			end,
 		},
 		fadeIn = {
 			type = "range",

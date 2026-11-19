@@ -285,7 +285,7 @@ function DM:GetOptions()
 			headerBottom = {
 				type = "toggle",
 				order = 1,
-				width = "full",
+				width = "normal",
 				name = L["Header below the bars"],
 				get = function() return self.db.profile.headerBottom end,
 				set = set("headerBottom"),
@@ -293,7 +293,7 @@ function DM:GetOptions()
 			growUp = {
 				type = "toggle",
 				order = 2,
-				width = "full",
+				width = "normal",
 				name = L["Grow upward"],
 				desc = L["The bars stack from the bottom, the list grows upward with every new entry."],
 				get = function() return self.db.profile.growUp end,

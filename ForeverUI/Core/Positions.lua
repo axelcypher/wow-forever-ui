@@ -247,6 +247,7 @@ end
 
 -- AceConfig-Einträge für die Position eines Elements. Leer, solange es nicht angemeldet ist.
 -- order: erste Reihenfolge-Nummer, disabled: optional (Funktion oder Wert wie bei AceConfig)
+-- Belegt order bis order + 3, im Raster: [Ankerpunkt][Zurücksetzen] / [Horizontal][Vertikal]
 function Positions:GetOptionsArgs(key, order, disabled)
 	local element = elements[key]
 	if not element then return {} end
@@ -287,7 +288,7 @@ function Positions:GetOptionsArgs(key, order, disabled)
 		},
 		x = {
 			type = "range",
-			order = order + 1,
+			order = order + 2,
 			name = L["Horizontal position"],
 			min = minX, max = maxX, step = 1, bigStep = 5,
 			disabled = disabled,
@@ -300,7 +301,7 @@ function Positions:GetOptionsArgs(key, order, disabled)
 		},
 		y = {
 			type = "range",
-			order = order + 2,
+			order = order + 3,
 			name = L["Vertical position"],
 			min = minY, max = maxY, step = 1, bigStep = 5,
 			disabled = disabled,
@@ -313,7 +314,7 @@ function Positions:GetOptionsArgs(key, order, disabled)
 		},
 		reset = {
 			type = "execute",
-			order = order + 3,
+			order = order + 1,
 			name = L["Reset position"],
 			disabled = disabled,
 			func = function()

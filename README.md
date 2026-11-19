@@ -40,8 +40,13 @@ Suite gilt:
 `/fui` öffnet ein Fenster im Blizzard-Stil (Goldrahmen, Steinoptik, Seitenleiste). Die Module
 beschreiben ihre Optionen weiterhin als AceConfig-Tabellen (`GetOptions()`); gezeichnet werden
 sie aber von `ForeverUI/UI/ConfigWindow.lua` mit Blizzards eigenen Vorlagen
-(`ButtonFrameTemplate`, `UICheckButtonTemplate`, `UISliderTemplate`, `WowStyle1DropdownTemplate` ...).
-Das Admin-Addon nutzt dasselbe Fenster.
+(`ButtonFrameTemplate`, `UICheckButtonTemplate`, `MinimalSliderWithSteppersTemplate`,
+`WowStyle1DropdownTemplate` ...). Das Admin-Addon nutzt dasselbe Fenster.
+Die Einträge stehen in einem Raster aus zwei Spalten und brechen um, wenn die Zeile voll ist;
+`width` wird wie bei AceConfig beachtet (`"full"`, `"double"`, `"normal"` = eine Spalte, `"half"`).
+Ohne `width` bekommen kurze Häkchen eine halbe Spalte, Auswahl, Eingabe und Regler eine Spalte,
+Knöpfe ihre Beschriftungsbreite, Beschreibungen und Überschriften eine eigene Zeile. Regler haben
+Pfeilknöpfe für den feinen Schritt `step` (Ziehen nutzt `bigStep`) und ein Feld für den genauen Wert.
 
 ## Sichtbarkeit (Fader)
 
