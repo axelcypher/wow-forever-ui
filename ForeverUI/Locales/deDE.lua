@@ -283,6 +283,7 @@ L["Point of the screen the element is anchored to. Changing it keeps the element
 L["Horizontal position"] = "Horizontale Position"
 L["Vertical position"] = "Vertikale Position"
 L["Reset position"] = "Position zurücksetzen"
+L["Positioned by %s."] = "Positioniert durch %s."
 
 -- Leisten (ForeverUI_Bars)
 L["Bars"] = "Leisten"

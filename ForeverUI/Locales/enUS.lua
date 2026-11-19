@@ -282,6 +282,7 @@ L["Point of the screen the element is anchored to. Changing it keeps the element
 L["Horizontal position"] = true
 L["Vertical position"] = true
 L["Reset position"] = true
+L["Positioned by %s."] = true
 
 -- Bars (ForeverUI_Bars)
 L["Bars"] = true

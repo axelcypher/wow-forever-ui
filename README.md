@@ -125,6 +125,11 @@ meldet ein Element mit `FUI.Positions:Register(key, frame, getPosition, default,
 `FUI.Positions:GetOptionsArgs(key)` die Regler für seine Optionen. Die Edit-Mode-Anbindung
 übernimmt [LibEditMode](https://github.com/p3lim-wow/LibEditMode) (eingebettet im Kern,
 `ForeverUI/Libs/LibEditMode`); fehlt die Bibliothek, bleiben die Regler.
+Mit `FUI.Positions:SetOwner(key, owner)` übernimmt ein anderer Teil der Suite (die Blöcke) die
+Positionierung eines Elements: `Apply` ruft dann den Besitzer auf, die Auswahl im Edit Mode ist
+verborgen und die Regler sind mit dem Hinweis „Positioniert durch …“ gesperrt.
+Die Frame-Auswahl per Maus liegt ebenfalls im Kern (`ForeverUI/UI/FramePicker.lua`,
+`FUI.UI:StartFramePicker(callback, filter)`) und wird von Sichtbarkeit und Blöcken genutzt.
 
 ## Hintergründe für Aktionsleisten
 

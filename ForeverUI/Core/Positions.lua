@@ -32,6 +32,32 @@ local L = FUI.L
 
 	Die getter-Funktion statt einer festen Tabelle ist nötig, weil AceDB beim Profilwechsel
 	eine andere Profiltabelle liefert.
+
+	label darf auch eine Funktion sein (z. B. umbenennbare Blöcke): Dann bekommt LibEditMode
+	keinen festen Namen, sondern liest frame.editModeName, das Positions aus der Funktion
+	setzt (beim Anmelden, bei RefreshLabel(key) und bevor die Auswahl im Edit Mode erscheint).
+
+	Besitzer (Blöcke, ForeverUI_Blocks): Positions:SetOwner(key, owner) übergibt die
+	Positionierung eines Elements an einen anderen Teil der Suite.
+		owner = { Apply = function(key) ... end, label = "Name" oder function() return ... end }
+	Solange ein Besitzer gesetzt ist,
+	- ruft Apply(key) statt der eigenen Verankerung owner.Apply(key) auf (die Module rufen
+	  Apply nach SetScale usw. weiter wie gewohnt auf, der Besitzer ordnet dann neu an),
+	- bleibt die Auswahl des Elements im Edit Mode verborgen (nicht einzeln verschiebbar;
+	  außer mit keepSelection, siehe unten),
+	- sind die Regler aus GetOptionsArgs gesperrt, mit dem Hinweis „Positioniert durch <label>“.
+	SetOwner(key, nil) gibt das Element frei und setzt es wieder auf seine gespeicherte Position.
+	Die gespeicherte Position bleibt dabei unberührt.
+
+	Optional im owner (Block, der an einen anderen Frame gehängt ist):
+		keepSelection = true                 -- Auswahl im Edit Mode bleibt sichtbar (Dialog)
+		OnMoved = function(key, point, x, y) -- statt Speichern nach dem Ziehen/Koordinaten-Dialog
+	LibEditMode hat den Frame dann schon an UIParent verankert; OnMoved rechnet die neue Stelle
+	selbst um und verankert neu (Apply). Positions:GetCurrentOffsets(key, point) liefert den
+	Versatz, mit dem das Element an seiner jetzigen Stelle bliebe (z. B. beim Lösen).
+
+	Nach jedem Register wird die Nachricht FUI.MSG_POSITION_REGISTERED (key, frame) gesendet,
+	damit z. B. Blöcke später angemeldete Elemente übernehmen können.
 ]]
 
 local Positions = {}
@@ -39,6 +65,8 @@ FUI.Positions = Positions
 
 -- Nachricht an die Module, wenn der Edit Mode betreten (true) oder verlassen (false) wird
 FUI.MSG_EDIT_MODE = "FOREVERUI_EDIT_MODE"
+-- Nachricht nach jeder Anmeldung eines Elements: (key, frame)
+FUI.MSG_POSITION_REGISTERED = "FOREVERUI_POSITION_REGISTERED"
 
 -- Fehlt die Bibliothek (z. B. Libs nicht geholt), bleiben die Regler in den Optionen.
 local LEM = LibStub("LibEditMode", true)
@@ -63,7 +91,7 @@ local POINT_NAMES = {
 	BOTTOMRIGHT = L["Bottom right"],
 }
 
-local elements = {} -- [key] = { frame, getPosition, default, label, scale }
+local elements = {} -- [key] = { frame, getPosition, default, label, scale, owner }
 local pending = {}  -- [key] = true: im Kampf aufgeschoben
 
 local function Round(value)
@@ -142,6 +170,51 @@ local function Migrate(frame, position)
 	position.relativePoint = nil
 end
 
+-- Anzeigename eines Elements (label darf eine Funktion sein)
+local function ResolveLabel(element)
+	local label = element.label
+	if type(label) == "function" then
+		local ok, result = pcall(label)
+		label = ok and result or nil
+	end
+	if type(label) ~= "string" or label == "" then
+		label = element.frame:GetName() or element.key
+	end
+	return label
+end
+
+-- Name des Besitzers für den Hinweis in den Optionen
+local function OwnerLabel(owner)
+	local label = owner and owner.label
+	if type(label) == "function" then
+		local ok, result = pcall(label)
+		label = ok and result or nil
+	end
+	return type(label) == "string" and label or "?"
+end
+
+-- Verbirgt dieser Besitzer die Auswahl im Edit Mode? (nicht mit keepSelection)
+local function HidesSelection(owner)
+	return owner ~= nil and not owner.keepSelection
+end
+
+-- Auswahl im Edit Mode an den Besitz anpassen: mit Besitzer verborgen, sonst wie gewohnt.
+-- previous: alter Besitzer (nur wenn er die Auswahl verborgen hat, wird sie wieder gezeigt;
+-- eine sichtbare, evtl. gerade gewählte Auswahl bleibt unangetastet)
+local function UpdateSelection(element, previous)
+	local selection = LEM and LEM.frameSelections and LEM.frameSelections[element.frame]
+	if not selection then return end
+	if HidesSelection(element.owner) then
+		if selection.isSelected then
+			-- Offenen Dialog des Elements schließen (öffentlicher Weg aller Edit-Mode-Addons)
+			EventRegistry:TriggerEvent("EditModeExternal.hideDialog")
+		end
+		selection:Hide()
+	elseif HidesSelection(previous) and LEM:IsInEditMode() and selection.ShowHighlighted then
+		selection:ShowHighlighted()
+	end
+end
+
 -- --- Schnittstelle ----------------------------------------------------------------
 
 function Positions:IsRegistered(key)
@@ -159,10 +232,15 @@ function Positions:Get(key)
 	return position.point or element.default.point, position.x or element.default.x, position.y or element.default.y
 end
 
--- Setzt das Element auf seine gespeicherte Position
+-- Setzt das Element auf seine gespeicherte Position. Hat es einen Besitzer, ordnet
+-- stattdessen dieser an (siehe Kopfkommentar).
 function Positions:Apply(key)
 	local element = elements[key]
 	if not element then return end
+	if element.owner then
+		element.owner.Apply(key)
+		return
+	end
 	local frame = element.frame
 	if not CanPosition(frame) then
 		pending[key] = true
@@ -191,9 +269,93 @@ function Positions:Reset(key)
 	self:Set(key, element.default.point, element.default.x, element.default.y)
 end
 
+-- Übergibt die Positionierung an einen Besitzer oder gibt sie mit owner = nil zurück
+-- (siehe Kopfkommentar). Der Besitzer ordnet nach dem Übernehmen selbst an; beim Freigeben
+-- kommt das Element sofort (bzw. nach dem Kampf) auf seine gespeicherte Position.
+-- Rückgabe: false, wenn das Element nicht angemeldet ist.
+function Positions:SetOwner(key, owner)
+	local element = elements[key]
+	if not element then return false end
+	if element.owner == owner then return true end
+	local previous = element.owner
+	element.owner = owner
+	UpdateSelection(element, previous)
+	if not owner then
+		self:Apply(key)
+	end
+	NotifyOptions()
+	return true
+end
+
+function Positions:GetOwner(key)
+	local element = elements[key]
+	return element and element.owner
+end
+
+-- Versatz zu UIParent, mit dem das Element mit diesem Ankerpunkt an seiner jetzigen Stelle
+-- bliebe (in Einheiten des Elements). nil, wenn es gerade keine Lage hat.
+function Positions:GetCurrentOffsets(key, point)
+	local element = elements[key]
+	if not element then return nil end
+	return OffsetsFor(element.frame, point or (self:Get(key)))
+end
+
+-- Schlüssel eines angemeldeten Frames (oder nil)
+function Positions:FindKey(frame)
+	if not frame then return nil end
+	for key, element in pairs(elements) do
+		if element.frame == frame then return key end
+	end
+end
+
+function Positions:GetFrame(key)
+	local element = elements[key]
+	return element and element.frame
+end
+
+-- Anzeigename (wie im Edit Mode)
+function Positions:GetLabel(key)
+	local element = elements[key]
+	return element and ResolveLabel(element)
+end
+
+-- Einstellung für die Skalierung ({ get, set, min, max, step, default }) oder nil
+function Positions:GetScaleSetting(key)
+	local element = elements[key]
+	return element and element.scale
+end
+
+-- Name im Edit Mode neu aus der label-Funktion lesen (z. B. nach dem Umbenennen)
+function Positions:RefreshLabel(key)
+	local element = elements[key]
+	if not element or type(element.label) ~= "function" then return end
+	element.frame.editModeName = ResolveLabel(element)
+	local selection = LEM and LEM.frameSelections and LEM.frameSelections[element.frame]
+	if selection and selection:IsShown() and selection.ShowHighlighted and not selection.isSelected then
+		selection:ShowHighlighted() -- zeichnet die Beschriftung neu
+	end
+	RefreshEditModeDialog(element.frame)
+end
+
+-- Alle angemeldeten Elemente, nach Schlüssel sortiert: for key, frame, label in IterateElements()
+function Positions:IterateElements()
+	local keys = {}
+	for key in pairs(elements) do table.insert(keys, key) end
+	table.sort(keys)
+	local index = 0
+	return function()
+		index = index + 1
+		local key = keys[index]
+		if key == nil then return nil end
+		local element = elements[key]
+		return key, element.frame, ResolveLabel(element)
+	end
+end
+
 -- Meldet ein Element an. getPosition: Funktion, die die Positionstabelle im aktiven Profil
 -- liefert (oder direkt die Tabelle, wenn sie sich nie ändert). default: { point, x, y }.
--- extra (optional): { label = Name im Edit Mode, scale = { get, set, min, max, step, default } }
+-- extra (optional): { label = Name im Edit Mode (Text oder Funktion),
+--                     scale = { get, set, min, max, step, default } }
 function Positions:Register(key, frame, getPosition, default, extra)
 	if elements[key] then return end
 	extra = extra or {}
@@ -202,6 +364,7 @@ function Positions:Register(key, frame, getPosition, default, extra)
 		getPosition = function() return tbl end
 	end
 	local element = {
+		key = key,
 		frame = frame,
 		getPosition = getPosition,
 		default = { point = default.point, x = default.x, y = default.y },
@@ -212,17 +375,52 @@ function Positions:Register(key, frame, getPosition, default, extra)
 	frame:SetClampedToScreen(true)
 	self:Apply(key)
 
-	if not LEM then return end
+	if LEM then
+		self:RegisterEditMode(key, element)
+	end
+
+	FUI:SendMessage(FUI.MSG_POSITION_REGISTERED, key, frame)
+end
+
+-- Edit-Mode-Anbindung eines frisch angemeldeten Elements (nur mit LibEditMode)
+function Positions:RegisterEditMode(key, element)
+	local frame = element.frame
+
+	-- Feste Namen bekommt LibEditMode direkt; bei einer Funktion liest es frame.editModeName
+	local name = element.label
+	if type(name) == "function" then
+		name = nil
+		frame.editModeName = ResolveLabel(element)
+	end
 
 	-- Ziehen im Edit Mode: LibEditMode hat den Frame schon neu verankert, wir speichern nur
 	-- (gerundet) in dieselbe Tabelle, die auch die Regler benutzen. Layout-Name wird ignoriert.
+	-- Ein Besitzer mit OnMoved (angehängter Block) rechnet die neue Stelle selbst um.
 	LEM:AddFrame(frame, function(_, _, point, x, y)
 		if frame:IsMovable() then
 			frame:SetUserPlaced(false) -- Position speichern wir selbst, nicht Blizzards Layout-Cache
 		end
-		Positions:Set(key, point, x, y)
+		local owner = element.owner
+		if owner and type(owner.OnMoved) == "function" then
+			owner.OnMoved(key, point, x, y)
+		else
+			Positions:Set(key, point, x, y)
+		end
 		NotifyOptions()
-	end, CopyTable(element.default), element.label)
+	end, CopyTable(element.default), name)
+
+	-- LibEditMode kennt kein Abmelden oder Sperren: Elemente mit Besitzer verstecken ihre
+	-- Auswahl, sobald sie erscheint (beim Betreten des Edit Mode, nach einem Systemwechsel ...)
+	local selection = LEM.frameSelections and LEM.frameSelections[frame]
+	if selection then
+		selection:HookScript("OnShow", function(shown)
+			if HidesSelection(element.owner) then
+				shown:Hide()
+			elseif type(element.label) == "function" then
+				frame.editModeName = ResolveLabel(element)
+			end
+		end)
+	end
 
 	local scale = element.scale
 	if scale then
@@ -270,7 +468,28 @@ function Positions:GetOptionsArgs(key, order, disabled)
 	local minX, maxX = Range(width, horizontal)
 	local minY, maxY = Range(height, vertical)
 
+	-- Mit Besitzer (z. B. Block) gesperrt, sonst wie vom Aufrufer gewünscht
+	local callerDisabled = disabled
+	disabled = function(info)
+		if element.owner then return true end
+		if type(callerDisabled) == "function" then return callerDisabled(info) end
+		-- Methodenname am handler (wie bei AceConfig)
+		if type(callerDisabled) == "string" and info and info.handler
+			and type(info.handler[callerDisabled]) == "function" then
+			return info.handler[callerDisabled](info.handler, info)
+		end
+		return callerDisabled
+	end
+
 	return {
+		owned = {
+			type = "description",
+			order = order - 0.5,
+			name = function()
+				return "|cffff8800" .. L["Positioned by %s."]:format(OwnerLabel(element.owner)) .. "|r"
+			end,
+			hidden = function() return not element.owner end,
+		},
 		point = {
 			type = "select",
 			order = order,
