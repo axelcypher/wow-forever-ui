@@ -34,6 +34,7 @@ Suite gilt:
 - **Profile** (`ForeverUI/Profiles/Addons/<Addon>.lua`) spielt der Installer über die
   Import-Schnittstelle des jeweiligen Addons ein, aber nur, wenn es installiert ist.
 - **Skins** (`ForeverUI_Skins/Addons/<Addon>.lua`) greifen ebenfalls nur bei geladenen Addons.
+  Bisher: DungeonJournal (Hauptfenster mit Blizzard-Fensterrahmen ohne Porträt; Inhalt unverändert).
 
 ## Optionsfenster
 

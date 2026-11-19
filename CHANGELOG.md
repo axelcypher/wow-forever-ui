@@ -22,3 +22,4 @@
 - Leisten: ersetzte Blizzard-Leisten (Erfahrungs-/Zusatzleiste, Zauberleiste) erscheinen auch im Edit Mode nicht mehr, solange die Kopie eingeschaltet ist
 - Optionen: Knopf „Duplizieren“ bei den Profilen; kopiert das aktive Profil samt Moduleinstellungen unter einem neuen Namen (Dialog mit Namensvorschlag) und wechselt dorthin
 - Optionsfenster: Einstellungen stehen im Raster nebeneinander statt eine pro Zeile; Regler mit Pfeilknöpfen für feine Schritte (gedrückt halten wiederholt) und Eingabefeld für den genauen Wert
+- Skins: DungeonJournal bekommt einen Blizzard-Fensterrahmen (Titelleiste mit Titel und Schließen-Knopf, neutraler Stein, kein Porträt); Inhalt, Reiter und Suchfeld bleiben unverändert

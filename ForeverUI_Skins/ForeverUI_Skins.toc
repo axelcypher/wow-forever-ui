@@ -4,9 +4,10 @@
 ## Notes-deDE: Passt das Aussehen anderer Addons an Forever UI an.
 ## Version: @project-version@
 ## Dependencies: ForeverUI
-## OptionalDeps: Auctionator
+## OptionalDeps: Auctionator, ForeverDungeonJournal
 ## Group: ForeverUI
 
 Skins.lua
 
 Addons\Auctionator.lua
+Addons\DungeonJournal.lua
