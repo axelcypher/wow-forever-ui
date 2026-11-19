@@ -19,3 +19,4 @@
 - Positionen der eigenen Elemente per Regler in den Optionen und im Edit Mode (LibEditMode); ersetzt die Griffe zum Verschieben
 - Sichtbarkeit: benannte Regeln, die mehrere Elemente gemeinsam schalten (umbenennbar, Elemente hinzufügen/entfernen); alte Einstellungen werden automatisch umgewandelt
 - Extras: Aufsitz-Knopf mit wählbarem Reittier; wo kein Reittier geht, wirkt er die Fortbewegungsfähigkeit der Klasse (einstellbar), per Taste belegbar, im Edit Mode verschiebbar und mit wählbarem Rahmen (Aktionsknopf, keiner oder ein Hintergrund der Aktionsleisten)
+- Leisten: ersetzte Blizzard-Leisten (Erfahrungs-/Zusatzleiste, Zauberleiste) erscheinen auch im Edit Mode nicht mehr, solange die Kopie eingeschaltet ist

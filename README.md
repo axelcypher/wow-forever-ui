@@ -90,6 +90,9 @@ und mit dem Fader ausblenden.
   Im Forever-Client ist die Erfahrung daher die Zusatzleiste, sobald ein Ruf beobachtet wird.
 - Blizzards Originale werden beim Laden stillgelegt. Schaltet man eine Kopie aus, kommt das
   Original erst nach `/reload` zurück.
+- Auch im Edit Mode bleiben die Originale verborgen und lassen sich nicht anwählen, solange die
+  Kopie eingeschaltet ist (die Häkchen für Zauberleiste und zweite Statusleiste im
+  Edit-Mode-Fenster zeigen dann nichts an); ist die Kopie aus, verhält sich der Edit Mode wie gewohnt.
 - Noch nicht übernommen: Gewinn-/Levelaufstieg-Animationen, Partikeleffekte der Zauberleiste
   und die Stufen aufladbarer Zauber.
 
