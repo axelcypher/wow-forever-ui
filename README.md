@@ -47,6 +47,8 @@ Die Einträge stehen in einem Raster aus zwei Spalten und brechen um, wenn die Z
 Ohne `width` bekommen kurze Häkchen eine halbe Spalte, Auswahl, Eingabe und Regler eine Spalte,
 Knöpfe ihre Beschriftungsbreite, Beschreibungen und Überschriften eine eigene Zeile. Regler haben
 Pfeilknöpfe für den feinen Schritt `step` (Ziehen nutzt `bigStep`) und ein Feld für den genauen Wert.
+Der Reiter „Profile“ (AceDBOptions) hat zusätzlich „Duplizieren“: Es kopiert das aktive Profil
+samt Moduleinstellungen unter einem neuen Namen und wechselt dorthin.
 
 ## Sichtbarkeit (Fader)
 

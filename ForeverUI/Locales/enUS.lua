@@ -36,6 +36,14 @@ L["Modules"] = true
 L["Addon profiles"] = true
 L["Open installer"] = true
 L["No modules loaded."] = true
+L["Duplicate"] = true
+L["Copies the active profile with all module settings into a new profile and switches to it."] = true
+L["Duplicate profile \"%s\" as:"] = true
+L["%s (copy)"] = true
+L["%s (copy %d)"] = true
+L["Enter a name for the new profile."] = true
+L["A profile with this name already exists."] = true
+L["Profile \"%s\" created and activated."] = true
 
 -- Skins (ForeverUI_Skins)
 L["Skins"] = true
