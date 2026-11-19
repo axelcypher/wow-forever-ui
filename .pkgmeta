@@ -26,6 +26,7 @@ move-folders:
   ForeverUI/ForeverUI_Extras: ForeverUI_Extras
   ForeverUI/ForeverUI_Bars: ForeverUI_Bars
   ForeverUI/ForeverUI_DamageMeter: ForeverUI_DamageMeter
+  ForeverUI/ForeverUI_Blocks: ForeverUI_Blocks
 
 ignore:
   - .github

@@ -15,6 +15,7 @@ beliebte Addons wie BigWigs einspielt.
 | `ForeverUI_Extras/` | Modul „Extras“: ergänzt bestehende UI-Elemente, z. B. Mikromenü-Knöpfe für die Optionen und DungeonJournal, Hintergründe für Aktionsleisten, Aufsitz-Knopf |
 | `ForeverUI_Bars/` | Modul „Leisten“: 1:1-Kopien von Erfahrungs-, Zusatz- und Zauberleiste, frei verschiebbar |
 | `ForeverUI_DamageMeter/` | Modul „Schadensmeter“: Kopfzeile unter den Balken, Liste wächst nach oben |
+| `ForeverUI_Blocks/` | Modul „Blöcke“: fasst mehrere UI-Elemente zu Blöcken zusammen, die sich als Ganzes verschieben |
 | `ForeverUI_Admin/` | Admin-Addon für den Suite-Autor: erfasst die Voreinstellung (nicht im Paket) |
 | `tools/` | Hilfsskripte für die Entwicklung (nicht im Paket) |
 
@@ -130,6 +131,63 @@ Positionierung eines Elements: `Apply` ruft dann den Besitzer auf, die Auswahl i
 verborgen und die Regler sind mit dem Hinweis „Positioniert durch …“ gesperrt.
 Die Frame-Auswahl per Maus liegt ebenfalls im Kern (`ForeverUI/UI/FramePicker.lua`,
 `FUI.UI:StartFramePicker(callback, filter)`) und wird von Sichtbarkeit und Blöcken genutzt.
+
+## Blöcke
+
+Ein Block (`ForeverUI_Blocks/`, Reiter „Blöcke“) fasst mehrere UI-Elemente zusammen. Im Edit
+Mode verschiebt er sich als Ganzes und lässt sich nicht auseinanderziehen; auch die Regler
+„Position“ auf seiner Seite verschieben den ganzen Block.
+
+- **Anlegen:** Unter `/fui` > Blöcke einen Frame wählen (per Maus, aus der Liste der eigenen
+  Elemente der Suite oder per Namen) und „Block anlegen“; ohne Frame entsteht ein leerer Block.
+  Der Block beginnt dort, wo der erste Frame gerade steht.
+- **Anordnen:** Auf der Seite des Blocks hat jedes Element Zeile und Spalte (je 1–8),
+  Ankerpunkt und Versatz (±200). Spaltenbreite und Zeilenhöhe richten sich nach dem größten
+  Element, leere Zeilen/Spalten fallen weg, dazwischen liegen Spalten- und Zeilenabstand.
+  Versteckte Elemente behalten ihren Platz.
+- **Keine doppelte Skalierung:** Die Elemente werden nicht umgehängt, sondern nur an
+  unsichtbare Zellen des Blocks verankert. Ihre eigene Skalierung bleibt, der Block selbst hat
+  keine.
+- **Eigene Elemente der Suite** (Leisten, Zauberleiste, Aufsitz-Knopf): Solange sie in einem
+  Block stecken, sind ihre eigenen Positionsregler gesperrt und sie sind im Edit Mode nicht
+  einzeln anwählbar. Nach dem Entfernen kommen sie an ihre gespeicherte Position zurück.
+- **Fenster anderer Addons:** Ihre alten Ankerpunkte merkt sich der Block bis zum Entfernen
+  (nur im Speicher, nicht über `/reload` hinweg). Verankert das Addon sein Fenster neu, setzt
+  der Block es sofort zurück. Fenster, deren Größe sich nur aus ihren Ankern ergibt, werden
+  übersprungen und auf der Seite des Blocks als Warnung angezeigt.
+- **Grenzen:** Blizzard-Frames (Aktionsleisten, Mikromenü, Taschen, Zielverfolgung, Buffs,
+  Minimap, Einheitenfenster ...) können nicht in einen Block, weil Blizzards Edit Mode sie
+  positioniert; die Auswahl per Maus markiert sie rot. Ein Frame gehört zu höchstens einem
+  Block, Blöcke enthalten keine Blöcke. Blöcke mit geschützten Elementen (z. B. Aufsitz-Knopf)
+  ändern sich im Kampf nicht, Änderungen folgen nach dem Kampf.
+
+**Im Edit Mode** öffnet ein Klick auf den Block einen Dialog wie bei Blizzards Systemen (Titel
+= Name des Blocks): Spalten- und Zeilenabstand, darunter je Element ein ausklappbarer
+Abschnitt mit Ankerpunkt, Zeile, Spalte, horizontalem und vertikalem Versatz, bei eigenen
+Elementen der Suite mit Skalierungsregler auch die Skalierung. Es sind dieselben Werte wie in
+den Optionen. „Auf Standard zurücksetzen“ setzt Abstände, Ankerpunkte, Versatz und
+Skalierung zurück, Zeilen und Spalten bleiben. „Element hinzufügen (Maus)“ startet die
+Frame-Auswahl (Maus über das Element, Enter); „In Forever UI bearbeiten“ öffnet die Seite des
+Blocks. Entfernen lassen sich Elemente nur in den Optionen.
+
+**An einen Frame hängen:** Statt frei zu stehen, kann ein Block an einem anderen Frame hängen,
+typischerweise an einem Blizzard-System (Aktionsleiste 1–8, Haltungs- und Begleiterleiste,
+Mikromenü, Taschen, Zielverfolgung, Minimap, Spieler-, Ziel- und Fokusfenster, Buffs,
+Debuffs, Chatfenster), aber auch an eigenen Elementen, Fenstern anderer Addons oder anderen
+Blöcken. Verankert wird nur der Block selbst (Ankerpunkt am Block, Punkt am Frame, Versatz
+±500); verschiebt man den Frame in Blizzards Edit Mode, wechselt das Layout oder die
+Spezialisierung, folgt der Block von selbst. Einstellbar auf der Seite des Blocks im
+Abschnitt „An Frame hängen“ (Liste häufiger Frames, Auswahl per Maus oder Frame-Name) und im
+Edit-Mode-Dialog (Abschnitt „An Frame hängen“, Schaltfläche „An Frame hängen (Maus)“).
+Solange der Block hängt, sind seine Positionsregler gesperrt; im Edit Mode bleibt er anwählbar,
+und Ziehen ändert den Versatz zum Frame, statt ihn abzulösen. Nicht erlaubt sind die eigenen
+Elemente des Blocks, UIParent und alles, was schon vom Block abhängt (Schleifen, auch über
+mehrere Blöcke). Fehlt der Frame (Addon nicht geladen), steht der Block an seiner eigenen
+Position, mit Warnung auf seiner Seite und einmal im Chat; taucht der Frame später auf, hängt
+er sich wieder an. Ausschalten von „Angehängt“ lässt den Block an seiner jetzigen Stelle stehen.
+
+Gespeichert wird im AceDB-Namespace `Blocks` des Suite-Profils (Profilwechsel und
+Voreinstellung nehmen die Blöcke mit).
 
 ## Hintergründe für Aktionsleisten
 
