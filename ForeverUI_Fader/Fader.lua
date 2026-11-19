@@ -26,6 +26,7 @@ local L = FUI.L
 			alpha = 1,          -- Deckkraft, wenn keine Bedingung greift
 			fadeIn = 0.3,       -- Sekunden für einen vollen Übergang 0 -> 1
 			fadeOut = 0.6,      -- Sekunden für einen vollen Übergang 1 -> 0
+			fadeOutDelay = 1.5, -- Sekunden Wartezeit, bevor das Ausblenden beginnt (fehlt: 0)
 			conditions = {
 				{ condition = "combat", alpha = 0 },
 				{ condition = "instance", value = "raid", negate = true, alpha = 0.5 },
@@ -35,6 +36,15 @@ local L = FUI.L
 	Eine Bedingung gilt für die Regel, wenn sie für irgendein Element der Regel zutrifft.
 	Bei "Maus über einem der Elemente" blendet also das Berühren eines Elements die ganze
 	Gruppe ein.
+
+	Verzögertes Ausblenden (fadeOutDelay, je Regel): Sinkt die Ziel-Deckkraft der Regel, hält
+	die Gruppe zunächst ihre bisherige Deckkraft und blendet erst nach fadeOutDelay Sekunden
+	aus. Steigt das Ziel in der Wartezeit wieder auf mindestens die gehaltene Deckkraft, fällt
+	das Ausblenden weg. Ändert sich das Ziel in der Wartezeit nur auf einen anderen niedrigeren
+	Wert, läuft die Wartezeit weiter (kein Neustart, sonst könnte ein ständig wechselnder
+	Zustand das Ausblenden endlos aufschieben); nach Ablauf gilt das dann aktuelle Ziel.
+	Neu gestartet wird die Wartezeit nur, wenn das Ziel erneut unter die gehaltene Deckkraft
+	fällt. Einblenden geschieht immer sofort. Ein Zeitgeber je Regel, nicht je Frame.
 
 	Der Fader ändert nur die Deckkraft (SetAlpha), das ist auch im Kampf erlaubt.
 	Ausgeblendete Elemente bleiben daher anklickbar.
@@ -339,12 +349,79 @@ function Fader:NeedsPolling(rule)
 	return false
 end
 
+-- Wartezeit vor dem Ausblenden in Sekunden; Regeln von vor dieser Einstellung haben keine (0)
+function Fader:GetFadeOutDelay(rule)
+	local delay = tonumber(rule.fadeOutDelay) or 0
+	return delay > 0 and delay or 0
+end
+
+-- --- Verzögertes Ausblenden (je Regel) --------------------------------------------
+
+local ALPHA_EPSILON = 0.001
+local ruleTargets = {} -- [Regel-ID] = Deckkraft, die die Gruppe gerade ansteuert bzw. hält
+local pending = {}     -- [Regel-ID] = { timer, due }: laufende Wartezeit vor dem Ausblenden
+
+local function CancelPending(id)
+	local entry = pending[id]
+	if entry then
+		entry.timer:Cancel()
+		pending[id] = nil
+	end
+end
+
+-- Vergisst den Zustand einer Regel (Zeitgeber und gehaltene Deckkraft)
+local function ForgetRule(id)
+	CancelPending(id)
+	ruleTargets[id] = nil
+end
+
+local function ForgetAllRules()
+	for id in pairs(pending) do
+		CancelPending(id)
+	end
+	wipe(ruleTargets)
+end
+
+-- Deckkraft, die die Gruppe jetzt ansteuern soll: desired sofort, außer es geht nach unten
+-- und die Regel hat eine Wartezeit; dann bleibt die bisherige Deckkraft, bis der Zeitgeber
+-- abläuft (siehe Kopfkommentar).
+local function ResolveRuleTarget(id, rule, frames, desired)
+	local held = ruleTargets[id]
+	if held == nil then
+		-- Erste Auswertung (Laden, Profilwechsel, Regel wieder aktiv): Ausgangspunkt ist die
+		-- aktuelle Deckkraft der Frames
+		held = 0
+		for _, frame in ipairs(frames) do
+			held = math.max(held, frame:GetAlpha())
+		end
+	end
+
+	local delay = Fader:GetFadeOutDelay(rule)
+	local entry = pending[id]
+	if delay > 0 and desired < held - ALPHA_EPSILON and not (entry and entry.due) then
+		if not entry then
+			entry = {}
+			entry.timer = C_Timer.NewTimer(delay, function()
+				if pending[id] ~= entry then return end
+				entry.due = true
+				Fader:UpdateAll()
+			end)
+			pending[id] = entry
+		end
+		return held
+	end
+
+	CancelPending(id)
+	return desired
+end
+
 function Fader:UpdateAll()
 	if not self:IsEnabled() then return end
 	local needsPoll = false
 	local handled = {} -- [frame] = true, in diesem Durchlauf von einer Regel gesteuert
+	local active = {}  -- [Regel-ID] = true, in diesem Durchlauf ausgewertet
 
-	for _, rule in pairs(self:GetRules()) do
+	for id, rule in pairs(self:GetRules()) do
 		if rule.enabled then
 			local frames = {}
 			for _, name in ipairs(rule.elements) do
@@ -355,10 +432,12 @@ function Fader:UpdateAll()
 				end
 			end
 			if #frames > 0 then
+				active[id] = true
 				if self:NeedsPolling(rule) then
 					needsPoll = true
 				end
-				local target = self:EvaluateRule(rule, frames)
+				local target = ResolveRuleTarget(id, rule, frames, self:EvaluateRule(rule, frames))
+				ruleTargets[id] = target
 				for _, frame in ipairs(frames) do
 					Manage(frame)
 					targets[frame] = target
@@ -367,6 +446,15 @@ function Fader:UpdateAll()
 				end
 			end
 		end
+	end
+
+	-- Regeln, die nichts mehr steuern (gelöscht, abgeschaltet, keine vorhandenen Frames):
+	-- Zeitgeber anhalten, gehaltene Deckkraft vergessen
+	for id in pairs(ruleTargets) do
+		if not active[id] then ForgetRule(id) end
+	end
+	for id in pairs(pending) do
+		if not active[id] then CancelPending(id) end
 	end
 
 	-- Frames ohne (aktive) Regel bekommen ihre alte Deckkraft zurück: entfernte Elemente,
@@ -408,8 +496,10 @@ function Fader:CreateRule(frameName)
 	local id = FreeRuleId(rules)
 	local rule = {
 		enabled = true, mode = "always", alpha = 1, hiddenAlpha = 0, fadeIn = 0.3, fadeOut = 0.5,
-		conditions = {}, elements = {},
+		fadeOutDelay = 0, conditions = {}, elements = {},
 	}
+	-- IDs werden nach dem Löschen wieder vergeben: keinen Zustand einer alten Regel erben
+	ForgetRule(id)
 	rules[id] = rule
 	if frameName then
 		self:AddElementToRule(id, frameName)
@@ -437,6 +527,7 @@ end
 -- Löscht die Regel; ihre Frames bekommen beim nächsten Durchlauf die alte Deckkraft zurück
 function Fader:DeleteRule(id)
 	self:GetRules()[id] = nil
+	ForgetRule(id)
 	self:RequestUpdate()
 end
 
@@ -622,6 +713,7 @@ end
 
 function Fader:OnDisable()
 	self:SetPolling(false)
+	ForgetAllRules()
 	for frame in pairs(originals) do
 		Restore(frame)
 	end
@@ -630,6 +722,8 @@ end
 function Fader:OnProfileChanged()
 	-- Ein kopiertes Profil kann noch im alten Format sein
 	self:GetProfile()
+	-- Regel-IDs gelten nur im jeweiligen Profil
+	ForgetAllRules()
 	for frame in pairs(originals) do
 		Restore(frame)
 	end

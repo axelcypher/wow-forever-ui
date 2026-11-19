@@ -77,6 +77,9 @@ blendet die ganze Gruppe ein), Haustierkampf. Jede Bedingung lässt
 sich umkehren („wenn nicht …“). Weitere Bedingungen meldet man mit
 `Fader:RegisterCondition` in `ForeverUI_Fader/Conditions.lua` an.
 
+Pro Regel gibt es eine Verzögerung beim Ausblenden (0–10 Sekunden); kommt die Maus vorher
+zurück, bleibt die Gruppe ohne Flackern sichtbar.
+
 Der Fader ändert nur die Deckkraft (auch im Kampf erlaubt); ausgeblendete Elemente bleiben
 anklickbar.
 

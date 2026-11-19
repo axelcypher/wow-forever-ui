@@ -339,6 +339,22 @@ local function RuleGroup(id, rule, order)
 			get = function() return rule.fadeOut end,
 			set = function(_, value) rule.fadeOut = value end,
 		},
+		-- Eigene Zeile unter dem Einblend-Paar; danach folgen nur noch Einträge mit eigener
+		-- Zeile (Überschrift "Bedingungen", Abschnitte), daher kein Platzhalter nötig.
+		-- Der Regler zeigt Zahlen ohne Einheit, die Sekunden stehen in der Beschriftung.
+		fadeOutDelay = {
+			type = "range",
+			order = 8,
+			name = L["Fade-out delay (seconds)"],
+			desc = L["Waits this long before fading out, e.g. after the mouse leaves an element. If the elements should become visible again in the meantime, they simply stay visible."],
+			min = 0, max = 10, step = 0.1, bigStep = 0.5,
+			get = function() return Fader:GetFadeOutDelay(rule) end,
+			set = function(_, value)
+				rule.fadeOutDelay = value
+				-- Wartezeit auf 0: ein laufendes Ausblenden beginnt sofort
+				Fader:RequestUpdate()
+			end,
+		},
 		conditionsHeader = {
 			type = "header",
 			order = 10,
