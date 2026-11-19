@@ -13,6 +13,13 @@ local defaults = {
 		-- [Profil-Schlüssel] = Suite-Version, mit der das Profil angewendet wurde
 		appliedProfiles = {},
 	},
+	char = {
+		-- Automatischer Profilwechsel (Core/SpecProfiles.lua), pro Charakter:
+		-- [Spec-Schlüssel] = { normal = Profilname, pvp = Profilname }
+		specProfiles = { enabled = false },
+		-- Was als PvP-Modus zählt (angeboten wird nur, was der Client kennt)
+		pvpMode = { battleground = true, warMode = true, pvpFlag = false },
+	},
 }
 
 function FUI:OnInitialize()

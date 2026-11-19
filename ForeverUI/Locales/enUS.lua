@@ -44,6 +44,32 @@ L["%s (copy %d)"] = true
 L["Enter a name for the new profile."] = true
 L["A profile with this name already exists."] = true
 L["Profile \"%s\" created and activated."] = true
+L["Automatic profile switching"] = true
+L["Switch profile automatically"] = true
+L["Switches the suite profile when you change your talent group or PvP mode starts or ends. Settings apply to this character."] = true
+L["A profile you pick by hand stays until the next change of talent group or PvP mode. In combat the switch waits until combat ends."] = true
+L["PvP mode is on if any of these applies (currently %s):"] = true
+L["active"] = true
+L["inactive"] = true
+L["Battleground or arena"] = true
+L["You are in a battleground or an arena."] = true
+L["War Mode"] = true
+L["War Mode is turned on."] = true
+L["PvP flag"] = true
+L["You are flagged for PvP (e.g. turned on in the menu of your player frame)."] = true
+L["Profile per talent group; while PvP mode is on, the PvP profile is used if one is set. \"Keep current\" leaves the profile unchanged."] = true
+L["- keep current -"] = true
+L["- same as normal -"] = true
+L["not unlocked"] = true
+L["Profile for this talent group."] = true
+L["PvP profile"] = true
+L["Profile for this talent group while PvP mode is on."] = true
+
+-- Automatic profile switching (Core/SpecProfiles.lua)
+L["Talent group %d"] = true
+L["PvP"] = true
+L["Profile \"%s\" activated (%s)."] = true
+L["Profile \"%s\" for automatic switching no longer exists."] = true
 
 -- Skins (ForeverUI_Skins)
 L["Skins"] = true

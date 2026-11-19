@@ -27,6 +27,7 @@ Core\Modules.lua
 Core\Positions.lua
 Core\AddonList.lua
 Core\Profiles.lua
+Core\SpecProfiles.lua
 Core\Presets.lua
 Core\Installer.lua
 

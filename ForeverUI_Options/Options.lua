@@ -199,6 +199,160 @@ local chooseBreakOption = {
 	name = "",
 }
 
+---------------------------------------------------------------------------
+-- Automatischer Profilwechsel je Spec und PvP (Logik in ForeverUI/Core/SpecProfiles.lua)
+---------------------------------------------------------------------------
+
+-- Eintrag „aktuelles behalten“ in den Profillisten; kein gültiger Profilname
+local KEEP = "\001keep"
+
+local function SpecSettings()
+	return FUI.db.char.specProfiles
+end
+
+local function AutoSwitchOff()
+	return not SpecSettings().enabled
+end
+
+-- Werte und Reihenfolge der Profilauswahl, bei jedem Zeichnen frisch (neue/gelöschte Profile)
+local function ProfileChoices(keepLabel)
+	local values = { [KEEP] = keepLabel }
+	local sorting = { KEEP }
+	local names = FUI.db:GetProfiles()
+	table.sort(names)
+	for _, name in ipairs(names) do
+		values[name] = name
+		table.insert(sorting, name)
+	end
+	return values, sorting
+end
+
+local function GetMapping(key, field)
+	local entry = SpecSettings()[key]
+	return type(entry) == "table" and entry[field] or KEEP
+end
+
+local function SetMapping(key, field, value)
+	local settings = SpecSettings()
+	local entry = type(settings[key]) == "table" and settings[key] or {}
+	entry[field] = value ~= KEEP and value or nil
+	settings[key] = next(entry) and entry or nil
+	-- Gilt die geänderte Zeile gerade, sofort anwenden; andere Specs erst beim Wechsel
+	local SP = FUI.SpecProfiles
+	if key == SP:GetCurrentKey() then SP:Request(true) end
+end
+
+local function AutoSwitchOptions()
+	local SP = FUI.SpecProfiles
+	local values, sorting = ProfileChoices(L["- keep current -"])
+	local pvpValues, pvpSorting = ProfileChoices(L["- same as normal -"])
+	local args = {
+		enabled = {
+			type = "toggle",
+			order = 1,
+			width = "full",
+			name = L["Switch profile automatically"],
+			desc = L["Switches the suite profile when you change your talent group or PvP mode starts or ends. Settings apply to this character."],
+			get = function() return SpecSettings().enabled end,
+			set = function(_, value)
+				SpecSettings().enabled = value
+				if value then SP:Request(true) end
+			end,
+		},
+		note = {
+			type = "description",
+			order = 2,
+			name = L["A profile you pick by hand stays until the next change of talent group or PvP mode. In combat the switch waits until combat ends."],
+		},
+		pvpDesc = {
+			type = "description",
+			order = 10,
+			name = function()
+				local state = SP:IsPvPActive() and L["active"] or L["inactive"]
+				return L["PvP mode is on if any of these applies (currently %s):"]:format(state)
+			end,
+		},
+		battleground = {
+			type = "toggle",
+			order = 11,
+			name = L["Battleground or arena"],
+			desc = L["You are in a battleground or an arena."],
+			disabled = AutoSwitchOff,
+			get = function() return FUI.db.char.pvpMode.battleground end,
+			set = function(_, value) FUI.db.char.pvpMode.battleground = value; SP:Request(false) end,
+		},
+		warMode = {
+			type = "toggle",
+			order = 12,
+			name = L["War Mode"],
+			desc = L["War Mode is turned on."],
+			hidden = function() return not SP:HasWarMode() end,
+			disabled = AutoSwitchOff,
+			get = function() return FUI.db.char.pvpMode.warMode end,
+			set = function(_, value) FUI.db.char.pvpMode.warMode = value; SP:Request(false) end,
+		},
+		pvpFlag = {
+			type = "toggle",
+			order = 13,
+			name = L["PvP flag"],
+			desc = L["You are flagged for PvP (e.g. turned on in the menu of your player frame)."],
+			disabled = AutoSwitchOff,
+			get = function() return FUI.db.char.pvpMode.pvpFlag end,
+			set = function(_, value) FUI.db.char.pvpMode.pvpFlag = value; SP:Request(false) end,
+		},
+		specDesc = {
+			type = "description",
+			order = 20,
+			name = L["Profile per talent group; while PvP mode is on, the PvP profile is used if one is set. \"Keep current\" leaves the profile unchanged."],
+		},
+	}
+
+	-- Je Spec eine Zeile: [Spec – Profil][PvP-Profil] (zwei Auswahlen = zwei Spalten)
+	for index, spec in ipairs(SP:GetSpecs()) do
+		local key = spec.key
+		local label = spec.name
+		if spec.icon then
+			label = ("|T%s:16:16:0:0|t %s"):format(spec.icon, label)
+		end
+		if spec.active then
+			label = label .. " |cff20ff20(" .. L["active"] .. ")|r"
+		elseif spec.locked then
+			label = label .. " |cff808080(" .. L["not unlocked"] .. ")|r"
+		end
+		args["spec" .. index .. "Normal"] = {
+			type = "select",
+			order = 20 + index * 2 - 1,
+			name = label,
+			desc = L["Profile for this talent group."],
+			values = values,
+			sorting = sorting,
+			disabled = AutoSwitchOff,
+			get = function() return GetMapping(key, "normal") end,
+			set = function(_, value) SetMapping(key, "normal", value) end,
+		}
+		args["spec" .. index .. "PvP"] = {
+			type = "select",
+			order = 20 + index * 2,
+			name = L["PvP profile"],
+			desc = L["Profile for this talent group while PvP mode is on."],
+			values = pvpValues,
+			sorting = pvpSorting,
+			disabled = AutoSwitchOff,
+			get = function() return GetMapping(key, "pvp") end,
+			set = function(_, value) SetMapping(key, "pvp", value) end,
+		}
+	end
+
+	return {
+		type = "group",
+		inline = true,
+		-- hinter allen Einträgen von AceDBOptions (zuletzt „Profil löschen“ mit 80)
+		order = 90,
+		name = L["Automatic profile switching"],
+		args = args,
+	}
+end
+
 -- AceDBOptions verwendet dieselbe args-Tabelle für alle Addons, die die Bibliothek nutzen.
 -- Darum eine flache Kopie der Gruppe mit eigenen args, statt die der Bibliothek zu ändern.
 local function ProfileOptions()
@@ -212,6 +366,7 @@ local function ProfileOptions()
 	end
 	args.duplicate = duplicateOption
 	args.chooseBreak = chooseBreakOption
+	args.autoSwitch = AutoSwitchOptions()
 	group.args = args
 	return group
 end

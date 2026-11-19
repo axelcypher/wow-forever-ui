@@ -50,6 +50,12 @@ Knöpfe ihre Beschriftungsbreite, Beschreibungen und Überschriften eine eigene 
 Pfeilknöpfe für den feinen Schritt `step` (Ziehen nutzt `bigStep`) und ein Feld für den genauen Wert.
 Der Reiter „Profile“ (AceDBOptions) hat zusätzlich „Duplizieren“: Es kopiert das aktive Profil
 samt Moduleinstellungen unter einem neuen Namen und wechselt dorthin.
+Darunter steht „Automatischer Profilwechsel“ (`ForeverUI/Core/SpecProfiles.lua`, Einstellungen pro
+Charakter in `ForeverUI.db.char`): je Talentgruppe (WoW Forever hat eine Spezialisierung pro Klasse
+und wechselt über Primär-/Sekundärtalente) ein Profil und optional ein PvP-Profil. Als PvP-Modus
+zählen wahlweise Schlachtfeld/Arena und die PvP-Markierung (Kriegsmodus nur, wenn der Client ihn
+hat). Gewechselt wird beim Login und wenn sich Talentgruppe oder PvP-Modus ändern, im Kampf erst
+danach; ein von Hand gewähltes Profil bleibt bis zur nächsten Änderung.
 
 ## Sichtbarkeit (Fader)
 

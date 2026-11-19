@@ -24,3 +24,4 @@
 - Optionsfenster: Einstellungen stehen im Raster nebeneinander statt eine pro Zeile; Regler mit Pfeilknöpfen für feine Schritte (gedrückt halten wiederholt) und Eingabefeld für den genauen Wert
 - Skins: DungeonJournal bekommt einen Blizzard-Fensterrahmen (Titelleiste mit Titel und Schließen-Knopf, neutraler Stein, kein Porträt); Inhalt, Reiter und Suchfeld bleiben unverändert
 - Sichtbarkeit: einstellbare Verzögerung beim Ausblenden pro Regel (0–10 Sekunden); wird die Gruppe in der Wartezeit wieder sichtbar, entfällt das Ausblenden, Einblenden bleibt sofort
+- Profile: automatischer Profilwechsel pro Charakter je Talentgruppe, mit eigenem PvP-Profil (Schlachtfeld/Arena, PvP-Markierung); wechselt beim Login und bei Talentgruppen- oder PvP-Wechsel, im Kampf erst danach, und lässt von Hand gewählte Profile bis zur nächsten Änderung stehen
