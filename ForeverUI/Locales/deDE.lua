@@ -75,6 +75,17 @@ L["Profile \"%s\" for automatic switching no longer exists."] = "Profil „%s“
 -- Skins (ForeverUI_Skins)
 L["Skins"] = "Skins"
 L["Adjusts the look of other addons. Turning it off takes effect after a reload."] = "Passt das Aussehen anderer Addons an. Ausschalten wirkt erst nach einem Neuladen."
+L["Most skins change the other addon only once per session; turning one off takes effect after a reload."] = "Die meisten Skins ändern das andere Addon nur einmal pro Sitzung; Ausschalten wirkt dann erst nach einem Neuladen."
+L["DungeonJournal is not installed or not loaded."] = "DungeonJournal ist nicht installiert oder nicht geladen."
+L["Dock the quest tracker under the objective tracker"] = "Questfenster unter der Zielverfolgung andocken"
+L["DungeonJournal's quest windows appear as sections below Blizzard's objective tracker and look like its modules. Takes effect immediately."] = "Die Questfenster von DungeonJournal erscheinen als Abschnitte unter Blizzards Zielverfolgung und sehen aus wie deren Module. Wirkt sofort."
+L["Open in DungeonJournal"] = "In DungeonJournal öffnen"
+L["Stop tracking"] = "Nicht mehr verfolgen"
+L["Left-click: open in DungeonJournal"] = "Linksklick: in DungeonJournal öffnen"
+L["Right-click: more options"] = "Rechtsklick: weitere Optionen"
+L["Not enough room: only the header is shown. The button on the right gives this section priority."] = "Zu wenig Platz: Nur die Kopfzeile wird gezeigt. Der Knopf rechts gibt diesem Abschnitt Vorrang."
+L["More room: lower the objective tracker's height in Edit Mode."] = "Mehr Platz: Höhe der Zielverfolgung im Bearbeitungsmodus verringern."
+L["If Blizzard's quests fill the whole objective tracker, the sections only get the room below it. To make room, open Edit Mode, move the objective tracker out of its default position (only then does it offer \"Height\") and lower its height."] = "Füllen Blizzards Quests die ganze Zielverfolgung, bleibt den Abschnitten nur der Platz darunter. Für mehr Platz im Bearbeitungsmodus die Zielverfolgung aus ihrer Standardposition ziehen (erst dann gibt es die Einstellung „Höhe“) und ihre Höhe verringern."
 
 -- Voreinstellungen und Optionsfenster
 L["The preset was applied. Reload the UI now to activate it?"] = "Die Voreinstellung wurde übernommen. UI jetzt neu laden, um sie zu aktivieren?"

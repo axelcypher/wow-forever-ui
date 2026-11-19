@@ -11,3 +11,4 @@ Skins.lua
 
 Addons\Auctionator.lua
 Addons\DungeonJournal.lua
+Addons\DungeonJournalTracker.lua

@@ -34,7 +34,11 @@ Suite gilt:
 - **Profile** (`ForeverUI/Profiles/Addons/<Addon>.lua`) spielt der Installer über die
   Import-Schnittstelle des jeweiligen Addons ein, aber nur, wenn es installiert ist.
 - **Skins** (`ForeverUI_Skins/Addons/<Addon>.lua`) greifen ebenfalls nur bei geladenen Addons.
-  Bisher: DungeonJournal (Hauptfenster mit Blizzard-Fensterrahmen ohne Porträt; Inhalt unverändert).
+  Bisher: DungeonJournal (Hauptfenster mit Blizzard-Fensterrahmen ohne Porträt; Inhalt unverändert;
+  Questfenster als Abschnitte unter Blizzards Zielverfolgung, bis zum Bildschirmrand und zusammen
+  höchstens ein Drittel der Spalte ab ihrer Oberkante; ihre Höhe bleibt unangetastet, mehr Platz
+  schafft man im Edit Mode über die Einstellung „Höhe“; abschaltbar im Reiter „Skins“).
+  Ein Addon darf mehrere Skin-Dateien haben (`RegisterSkin` sammelt sie in Registrierreihenfolge).
 
 ## Optionsfenster
 

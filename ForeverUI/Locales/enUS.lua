@@ -74,6 +74,17 @@ L["Profile \"%s\" for automatic switching no longer exists."] = true
 -- Skins (ForeverUI_Skins)
 L["Skins"] = true
 L["Adjusts the look of other addons. Turning it off takes effect after a reload."] = true
+L["Most skins change the other addon only once per session; turning one off takes effect after a reload."] = true
+L["DungeonJournal is not installed or not loaded."] = true
+L["Dock the quest tracker under the objective tracker"] = true
+L["DungeonJournal's quest windows appear as sections below Blizzard's objective tracker and look like its modules. Takes effect immediately."] = true
+L["Open in DungeonJournal"] = true
+L["Stop tracking"] = true
+L["Left-click: open in DungeonJournal"] = true
+L["Right-click: more options"] = true
+L["Not enough room: only the header is shown. The button on the right gives this section priority."] = true
+L["More room: lower the objective tracker's height in Edit Mode."] = true
+L["If Blizzard's quests fill the whole objective tracker, the sections only get the room below it. To make room, open Edit Mode, move the objective tracker out of its default position (only then does it offer \"Height\") and lower its height."] = true
 
 -- Presets and config window
 L["The preset was applied. Reload the UI now to activate it?"] = true
