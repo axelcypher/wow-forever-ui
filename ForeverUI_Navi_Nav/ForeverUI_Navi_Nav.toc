@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: |cff3fc7ebForever|r UI |cff999999Navi Nav|r
+## Notes: Walking maps for Forever UI Navi, loaded on demand (from Shortest Path Forever, GPL-3.0-or-later).
+## Notes-deDE: Gehkarten für Forever UI Navi, werden bei Bedarf geladen (aus Shortest Path Forever, GPL-3.0-or-later).
+## Version: @project-version@
+## Dependencies: ForeverUI_Navi
+## LoadOnDemand: 1
+## Group: ForeverUI
+## X-License: GPL-3.0-or-later
+
+Begin.lua
+Nav\Nav.xml
+Register.lua
