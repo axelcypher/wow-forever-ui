@@ -20,6 +20,7 @@ local COMMON_FRAMES = {
 	"GeneralDockManager", "StatusTrackingBarManager",
 	-- Eigene Elemente der Suite
 	"ForeverUIStatusBarMain", "ForeverUIStatusBarSecondary", "ForeverUICastBar",
+	"ForeverUINaviArrow", "ForeverUINaviSteps",
 }
 
 local MODE_LABELS = {

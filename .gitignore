@@ -1,6 +1,8 @@
 # Bibliotheken kommen über .pkgmeta (Release) bzw. tools/fetch-libs.sh (lokal)
 */Libs/Ace3/
 */Libs/LibEditMode/
+# Gehkarten des Navis (aus Shortest Path Forever, rund 23 MB): .pkgmeta bzw. tools/fetch-libs.sh nav
+ForeverUI_Navi_Nav/Nav/
 
 # Ausgabe des BigWigs-Packagers
 .release/

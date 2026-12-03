@@ -1,0 +1,19 @@
+## Interface: 16001
+## Title: |cff3fc7ebForever|r UI |cff999999Navi Data|r
+## Notes: Route data for Forever UI Navi, loaded on demand (from Shortest Path Forever, GPL-3.0-or-later).
+## Notes-deDE: Routendaten für Forever UI Navi, werden bei Bedarf geladen (aus Shortest Path Forever, GPL-3.0-or-later).
+## Version: @project-version@
+## Dependencies: ForeverUI_Navi
+## LoadOnDemand: 1
+## Group: ForeverUI
+## X-License: GPL-3.0-or-later
+
+Data\Routes.lua
+Data\Transports.lua
+Data\Taxi.lua
+Data\Portals.lua
+Data\Teleports.lua
+Data\Zones.lua
+Data\Walks.lua
+
+Register.lua
