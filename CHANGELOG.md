@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CI nach dem WoW-Standard: luacheck mit WoW-Globals, TOC-Check, Testpaket als Artefakt; Release per Tag ohne Upload zu CurseForge/Wago
 - Grundgerüst der Suite: Kern (ForeverUI), Optionen (ForeverUI_Options), Skins (ForeverUI_Skins)
 - Liste der unterstützten Addons; der Installer zeigt, welche installiert sind
 - Profil-Installer mit Vorlage für BigWigs
