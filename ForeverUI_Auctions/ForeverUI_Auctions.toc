@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: |cff3fc7ebForever|r UI |cff999999Auctions|r
+## Notes: Finds auctions below the vendor sell price; every purchase is a click of your own.
+## Notes-deDE: Findet Auktionen unter dem Händler-Verkaufspreis; jeder Kauf ist ein eigener Klick.
+## Version: @project-version@
+## Dependencies: ForeverUI
+## Group: ForeverUI
+
+Auctions.lua
+Buy.lua
+Panel.lua
+Merchant.lua
+AuctionsOptions.lua

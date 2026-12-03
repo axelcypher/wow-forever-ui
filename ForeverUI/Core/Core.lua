@@ -43,18 +43,40 @@ function FUI:OnEnable()
 	end
 end
 
+-- Unterbefehle von /fui, die Module anmelden (z. B. "/fui navi"). handler bekommt den Rest der
+-- Eingabe hinter dem Unterbefehl; help ist die Zeile für die Befehlsübersicht.
+FUI.slashCommands = {}
+FUI.slashCommandOrder = {}
+
+function FUI:RegisterSlashCommand(name, handler, help)
+	name = name:lower()
+	if not self.slashCommands[name] then
+		table.insert(self.slashCommandOrder, name)
+	end
+	self.slashCommands[name] = { handler = handler, help = help }
+end
+
 function FUI:HandleSlashCommand(input)
 	local command = self:GetArgs(input, 1)
 	command = command and command:lower()
+	local registered = command and self.slashCommands[command]
 
 	if command == nil or command == "config" then
 		self:OpenOptions()
 	elseif command == "install" then
 		self:ShowInstaller()
+	elseif registered then
+		registered.handler(input:match("^%s*%S+%s*(.-)%s*$") or "")
 	else
 		self:Print(L["Commands:"])
 		print("  " .. L["%s - open the options"]:format("/fui"))
 		print("  " .. L["%s - open the installer"]:format("/fui install"))
+		for _, name in ipairs(self.slashCommandOrder) do
+			local help = self.slashCommands[name].help
+			if help then
+				print("  " .. help)
+			end
+		end
 	end
 end
 

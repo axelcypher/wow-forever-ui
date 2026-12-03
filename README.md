@@ -16,6 +16,10 @@ beliebte Addons wie BigWigs einspielt.
 | `ForeverUI_Bars/` | Modul „Leisten“: 1:1-Kopien von Erfahrungs-, Zusatz- und Zauberleiste, frei verschiebbar |
 | `ForeverUI_DamageMeter/` | Modul „Schadensmeter“: Kopfzeile unter den Balken, Liste wächst nach oben |
 | `ForeverUI_Blocks/` | Modul „Blöcke“: fasst mehrere UI-Elemente zu Blöcken zusammen, die sich als Ganzes verschieben |
+| `ForeverUI_Auctions/` | Modul „Auktionshaus“: findet Auktionen unter dem Händler-Verkaufspreis, jeder Kauf ein eigener Klick |
+| `ForeverUI_Navi/` | Modul „Navi“: schnellste Route zu einem Ziel mit Schiffen, Zeppelinen, Flügen, Portalen und den eigenen Reit- und Reisefähigkeiten (Planer aus Shortest Path Forever) |
+| `ForeverUI_Navi_Data/` | Routendaten des Navis (aus Shortest Path Forever), `LoadOnDemand`, lädt erst beim ersten Plan |
+| `ForeverUI_Navi_Nav/` | Gehkarten des Navis für echte Fußwege (aus Shortest Path Forever, rund 23 MB, nicht im Repo: `.pkgmeta` bzw. `tools/fetch-libs.sh nav`), `LoadOnDemand` |
 | `ForeverUI_Admin/` | Admin-Addon für den Suite-Autor: erfasst die Voreinstellung (nicht im Paket) |
 | `tools/` | Hilfsskripte für die Entwicklung (nicht im Paket) |
 
@@ -261,6 +265,181 @@ nach jedem Refresh des Fensters nachgeführt, auch im Kampf. Gemessen wird dabei
 an Blizzards Frames setzt das Modul nur Anker und Höhe (die Meter-Werte sind im Kampf geschützt).
 Passt die Liste nicht mehr ins Fenster, lässt sie sich scrollen.
 
+## Auktionshaus
+
+`ForeverUI_Auctions` sucht Auktionen, die weniger kosten, als ein Händler für den Gegenstand
+zahlt. Am Auktionshaus hängt rechts neben Blizzards Fenster ein eigenes, kompaktes Panel (in
+Blizzards Reiter wird nichts eingebaut, das Fenster selbst bleibt unverändert). Ist es
+geschlossen oder „automatisch zeigen“ aus, öffnet ein Münzknopf neben dem Auktionshaus es.
+
+- **Vollscan:** liest das ganze Auktionshaus auf einmal (`C_AuctionHouse.ReplicateItems`). Der
+  Server erlaubt das nur selten (bei Blizzard alle 15 Minuten) und meldet eine Ablehnung nicht;
+  das Panel zeigt daher die eigene Wartezeit und nach 60 Sekunden ohne Antwort einen Hinweis.
+  Umschalt-Klick versucht es trotzdem. Ausgewertet wird in Zeitscheiben ohne Ruckler, fehlende
+  Gegenstandsdaten werden nachgeladen. Startet ein anderes Addon (z. B. Auctionator) einen
+  Vollscan, liest das Panel dessen Ergebnis mit.
+- **Filter:** Eine Auktion zählt, wenn ihr Stückpreis (Sofortkauf / Menge) unter dem
+  Händlerpreis liegt. Je Gegenstand eine Zeile mit Menge, billigstem Stückpreis, Händlerpreis
+  und Gewinn (Händlerpreis x Menge minus Kaufpreis), nach Gewinn sortiert. Mindestgewinn und
+  Mindestprozent wirken sofort ohne neuen Scan. Rechtsklick auf eine Zeile ignoriert den
+  Gegenstand (Ignorierliste für alle Charaktere, leeren über das Menü oder die Optionen).
+- **Kaufen:** Klick auf eine Zeile sucht gezielt nach dem Gegenstand und zeigt die Auktionen
+  unter Händlerpreis. Einzelauktionen haben je einen Knopf „Kaufen“ (ein Klick = ein Kauf).
+  Bei Massenware steht die gewinnbringende Menge vorbelegt im Mengenfeld; „Kaufen“ fragt den
+  verbindlichen Preis an, „Jetzt kaufen“ zeigt Gesamtpreis und Gewinn und kauft erst beim
+  zweiten Klick. Liegt der verbindliche Preis nicht mehr unter dem Händlerwert, bricht das
+  Panel ab. Nichts wird automatisch gekauft; die Drosselung des Auktionshauses sperrt die
+  Knöpfe, bis es wieder bereit ist. Unten zählt das Panel die Sitzung mit (bezahlt,
+  Händlerwert, Gewinn).
+- **Händler:** Optional erscheint neben dem Händlerfenster der Knopf „AH-Käufe verkaufen“. Er
+  verkauft mit einem Klick die über das Panel gekauften Mengen (je Charakter gemerkt), nur ganze
+  Stapel bis zur gekauften Menge, nacheinander mit kurzer Pause.
+
+Einstellungen im Reiter „Auktionshaus“: Mindestgewinn (Silber), Mindestprozent, Panel
+automatisch zeigen, Verkaufsknopf beim Händler, Ignorierliste und Sitzung zurücksetzen.
+Code: `ForeverUI_Auctions/` (Scan in `Auctions.lua`, Kaufen in `Buy.lua`, Panel in `Panel.lua`,
+Händler in `Merchant.lua`).
+
+## Navi
+
+`ForeverUI_Navi` plant die schnellste Route zu einem Ziel, auch über Kontinente: Fußwege,
+bekannte Flugpunkte, Schiffe, Zeppeline, Aufzüge, die Tiefenbahn, Portale, Ruhestein und
+Klassenteleports, mit Fraktion und Abklingzeiten. Planer und Daten stammen aus
+[Shortest Path Forever](https://github.com/cjber/shortest-path-forever) von Cillian Berragan
+(GPL-3.0-or-later); was genau übernommen und geändert wurde, steht in
+`ForeverUI_Navi/NOTICE.md`.
+
+**Stand: Stufe 1.** Ziel per **Umschalt-Klick auf die Weltkarte**; die Schritte mit
+Ankunftszeit erscheinen im Chat. `/fui navi` zeigt die Route erneut (vom aktuellen Standort),
+`/fui navi status` das Geschwindigkeitsprofil, die bekannten Flugpunkte und den Bindepunkt,
+`/fui navi clear` löscht das Ziel. Pfeil, Linien und Schrittliste: siehe **Anzeige** unten;
+Ortssuche und Questziele: siehe **Suche und Quests**.
+
+**Geschwindigkeitsprofil** (`ForeverUI_Navi/Profile.lua`): Jeder Fußweg wird mit der
+Geschwindigkeit bepreist, die der Charakter dort hat. Draußen zählt das Schnellste aus Laufen,
+Reittier (Reiten 60 % bzw. 100 %, nur mit Reittier in der Sammlung; Forever hat keine 40-%-Stufe
+und kein Fliegen), Geisterwolf, Aspekt des Geparden bzw. des Rudels und Reisegestalt; drinnen
+Laufen, Geisterwolf und Gepard; im Wasser Schwimmen und Wassergestalt. Kurze Spurts zählen
+nicht. Vor jedem Fußweg nach einem Transport, Flug, Portal oder Teleport kostet das Aufsitzen
+(bzw. die Gestalt) Zeit; kurze Wege läuft man lieber. Gemessene Geschwindigkeiten
+(`GetUnitSpeed`, nur außerhalb des Kampfes, aufgesessen, in Gestalt oder mit Aspekt) ersetzen
+die Nennwerte und decken Sporen, Talente und Forever-Boni ab; sie gelten pro Charakter. So
+nimmt das Navi mit 60 % die Route mit Flug und mit 100 % den direkten Ritt, wenn der schneller
+ist. Fußwege kennen gelaufene Yards (Wasser zählt mit dem Schwimmfaktor der Gehkarte, damit
+Wege nicht durchs Wasser führen), aber nicht drinnen/draußen: Die Gehkarten unterscheiden nur
+Boden, Wasser, steilen Boden und Stockwerke. Bis es dafür Daten gibt, gelten alle Fußwege als
+draußen.
+
+Flugpunkte lernt das Navi beim Öffnen der Flugkarte am Flugmeister (pro Charakter); ohne
+Besuch plant es keine Flüge. Den Bindepunkt merkt es sich beim Binden oder nach dem ersten
+Ruhestein. Abfahrten von Schiffen und Zeppelinen werden mit der halben Taktzeit geschätzt.
+
+Optionen unter `/fui` > Navi: **Planen als** (automatisch oder festes Profil, pro Charakter),
+**Aspekt des Geparden zählen** (Standard an), **Ruhestein benutzen**, **Teleports benutzen**,
+**Bezahlte Flüge meiden**.
+
+**Anzeige** (`ForeverUI_Navi/UI/`), sie folgt nur den Rückrufen des Navis (`RouteChanged`,
+`LegChanged`, `Arrived`):
+- **Pfeil** (`ForeverUINaviArrow`): zeigt zum nächsten Wegpunkt, darunter Restweg, aktueller
+  Schritt und Ankunftszeit. Im Flug oder an Bord kein Pfeil, sondern „Flug nach X – mm:ss“; am
+  Anleger die Abfahrt, bei Teleports „Jetzt wirken“. In Instanzen (keine Position) ausgeblendet.
+  Rechtsklick öffnet das Menü: Route neu planen, Ziel löschen, Planen als, Anzeige-Schalter,
+  Optionen.
+- **Weltkarte**: eine Linie je Schritt mit dunklem Rand, Farbe nach Art (Fußweg gold, Flug blau,
+  Schiff/Zeppelin/Tram/Aufzug grün, Portal violett, Ruhestein orange), erledigte Schritte blass,
+  dazu eine Zielnadel. Ohne Datenprovider und Pins: zwei eigene Frames auf der Leinwand, von der
+  Karte wird nur gelesen (die Gamepad-Oberfläche von Forever läuft sonst durch Addon-Pins und wird
+  blockiert, siehe SPF).
+- **Minimap**: das nächste Stück des aktuellen Fußwegs, beschnitten auf runde, eckige oder
+  gemischte Minimaps (`GetMinimapShape`), auch mit gedrehter Minimap.
+- **Schrittliste** (`ForeverUINaviSteps`): kompaktes Fenster im Tooltip-Stil mit Ziel, gesamter
+  Ankunftszeit und Menüknopf; eine Zeile je Schritt mit Farbbalken, Symbol, kurzem Text
+  („Reite nach Ratschet“, „Schiff nach Beutebucht (Abfahrt in 1:20)“) und Dauer; der aktuelle
+  Schritt ist hervorgehoben, erledigte sind grau. Öffnet sich bei jeder neuen Route und schließt
+  sich, wenn das Ziel erreicht oder gelöscht ist.
+
+Pfeil und Schrittliste lassen sich im Edit Mode verschieben und skalieren (oder per Regler in den
+Optionen) und sind über ihre globalen Namen für Sichtbarkeit (Fader) und Blöcke wählbar. Optionen
+unter `/fui` > Navi > **Anzeige**: Pfeil, Weltkarte, Minimap, Schrittliste (je an/aus),
+Schrittliste bei neuen Routen öffnen, **Kartenklick** (Taste: automatisch, Umschalt, Alt,
+Alt+Umschalt) und **Ankunftsabstand**.
+
+**Suche und Quests** (`ForeverUI_Navi/UI/Search.lua`, `ForeverUI_Navi/QuestTargets.lua`):
+- **Suchleiste auf der Weltkarte** (`ForeverUINaviSearch`, oben rechts auf der Kartenfläche): Ort
+  oder Quest eintippen, darunter erscheinen bis zu zwölf Vorschläge mit Symbol und Art (Gebiet,
+  Stadt, Teilgebiet, Flugmeister, Dungeon, Schlachtzug, Hafen, Zeppelinturm, Aufzug, Portal, Quest).
+  Hoch/Runter wählt, Eingabe oder Klick startet das Navi, Escape schließt. Gesucht wird in den
+  Karten des Clients (Zonen, Städte, Höhlen- und Gebäudekarten), in den Navi-Daten (Flugmeister der
+  eigenen Fraktion, Instanzeingänge, Häfen und Zeppelintürme mit ihren Zielen, Aufzüge, Portale)
+  und im Questlog. Namen in der Sprache des Clients und englisch (Zonen, Flugmeister, Instanzen),
+  Umlaute und Akzente egal („Dusterwald“, „Duesterwald“, „Düsterwald“), ein Tippfehler und
+  ausgelassene Buchstaben werden verziehen. Ziel einer Zone ist ihr Flugmeister der eigenen
+  Fraktion (bekannte zuerst), sonst die Mitte der Karte; Städte und Höhlen: die Mitte ihrer Karte;
+  Flugmeister, Anleger, Portale und Instanzeingänge: ihr Punkt. Ohne Text zeigt die Liste die
+  Quests im Log; Rechtsklick, der Knopf „+“ oder Tab klappt die Ziele einer Quest auf („8 X
+  getötet“, „Abgabe“), ein Klick auf die Quest selbst nimmt das nächste offene Ziel bzw. die Abgabe.
+  Eigener Frame unter UIParent, nur an die Karte geheftet (kein Datenprovider, kein Pin).
+- **Rechtsklick-Menüs** im Questlog und in der Zielverfolgung: „Zum Ziel navigieren“ (bei mehreren
+  offenen Zielen ein Untermenü) und „Zur Abgabe navigieren“ (`Menu.ModifyMenu` mit den Tags
+  `MENU_QUEST_MAP_LOG_TITLE` und `MENU_QUEST_OBJECTIVE_TRACKER`).
+- **API**: `FUI.Navi:SetQuestDestination(questID [, objectiveIndex | "turnin"])`, ohne zweiten Wert
+  die Abgabe einer fertigen Quest bzw. das erste offene Ziel. `SetDestination`/`SetWorldDestination`
+  nehmen zusätzlich `opts` (`z`, `prefer = "below"`).
+
+Woher die Questpunkte kommen: Der Client liefert je Quest einen Punkt (`C_QuestLog.GetQuestsOnMap`
+auf der Karte aus `GetQuestUiMapID`): solange die Quest offen ist, die Mitte des Zielgebiets, ist
+sie fertig, den Abgabeort. Eigene Punkte je Ziel und die Form der Zielflächen gibt der Client nicht
+heraus. Ersatzweise nimmt das Navi den Abgabe-NPC bzw. das Abgabe-Objekt aus **Forever Quest UI**
+(nur gelesen; dessen Daten werden dafür geladen, wenn Forever Quest UI läuft), zuletzt
+`C_QuestLog.GetNextWaypoint`. **Höhlen**: Die Punkte haben keine Höhe. Questziele, Höhlenkarten,
+Instanzeingänge, Eisenschmiede und Unterstadt planen deshalb mit „unten bevorzugt“: Liegt an der
+Stelle eine begehbare Fläche unter dem Gelände, endet der Weg auf der tiefsten davon und führt durch
+den Eingang statt auf den Berg darüber (`WalkSearch.FloorFor`); sonst gilt wie bisher die billigste
+Fläche an der Stelle.
+
+Optionen unter `/fui` > Navi > **Ziele**: Suchleiste auf der Weltkarte, Einträge im Questmenü (je
+an/aus). Lange Ziele stehen abgeschnitten in der Schrittliste, der ganze Name im Tooltip.
+
+**Shortest Path Forever**: Ist SPF installiert, plant es auf seiner eigenen Taste (Standard
+Umschalt) eine eigene Reise. Die Taste „automatisch“ des Navis nimmt dann die Taste, die SPF nicht
+benutzt (bei SPF auf Umschalt also Alt-Klick; Alt+Umschalt hilft nicht, SPF prüft nur, ob Umschalt
+gedrückt ist). Beim ersten Login mit SPF erklärt ein Hinweis im Chat, wo sich beide Tasten
+umstellen lassen. Mit **Anzeige von Shortest Path Forever nutzen** (nur sichtbar, wenn SPF
+geladen ist) zeichnet das Navi keinen eigenen Pfeil und keine Linien.
+
+Daten: `ForeverUI_Navi_Data` (rund 390 KB, unverändert aus SPF) liegt im Repo und lädt erst beim
+ersten Plan oder am Flugmeister.
+
+**Echte Fußwege.** Die Gehkarten von SPF (Ordner `Nav/`, Kollisionskarten der Kontinente,
+rund 23 MB) liegen im nachladbaren Addon `ForeverUI_Navi_Nav`, aber **nicht im Repo**: Der
+Packager holt beim Release nur diesen Unterordner aus dem SPF-Repo (external
+`ForeverUI_Navi_Nav/Nav` in `.pkgmeta`, fest auf Tag `v1.43.14`), lokal holt ihn
+`bash tools/fetch-libs.sh nav` per sparse checkout (`.gitignore`d). Toc, `Begin.lua` und
+`Register.lua` des Addons liegen im Repo. Der Wege-Router aus SPF (`ForeverUI_Navi/Router/Path*.lua`)
+sucht darauf Wege wie SPF: HPA* zwischen Kacheln, ein Raster von knapp 8 Yards darin, Linienglättung.
+Ablauf einer Route (`Router/WalkSearch.lua`): sofort eine Schätzung (Wege vom Standort und zum Ziel
+Luftlinie mal 1,3, als gerade Linie), dann lädt das Navi einmalig die Gehkarten (ein kurzer
+Ruckler, rund 23 MB Speicher), misst die Wege vom Standort und zum Ziel zu allen festen Orten
+derselben Landmasse und plant damit, bis der Plan bewiesen ist; zuletzt bekommt jeder Fußweg
+seine Wegpunkte. Alles läuft in Coroutinen mit 2,5 ms je Frame (im Kampf pausiert); die Anzeige
+bekommt zweimal `RouteChanged` (Schätzung, fertige Route). Unterwegs prüft das Navi fünfmal pro
+Sekunde den Fortschritt (nächster Schritt, Ankunft), sucht einen Fußweg neu, wenn man mehr als
+40 Yards davon abweicht, und plant die ganze Route neu, wenn man über 250 Yards daneben oder
+auf einer anderen Karte ist. Fehlen die Gehkarten, bleiben die Wege geschätzt und gerade.
+
+Die Nav-Dateien sind unverändert und schreiben in SPFs globale Tabelle
+`ShortestPathForeverPathData`. `Begin.lua` setzt dafür eine frische Tabelle und merkt sich den
+alten Inhalt (die Tabelle eines installierten SPF oder nil), `Register.lua` stellt ihn wieder her
+und übergibt die eigene Tabelle an das Navi (`ForeverUI_Navi/NavData.lua`). Ein installiertes SPF
+sieht seine Tabelle also nie verändert, und das Navi rechnet nie auf SPFs Daten.
+`/fui navi status` zeigt, ob die Gehkarten geladen sind, ihren Speicher und die Zeiten der letzten
+Suche.
+
+Offline-Test für Profil, Planer, Folgen, Gehkarten-Übergabe und Wege-Router (beliebiger
+Lua-Interpreter 5.1 bis 5.4, aus dem Repo-Wurzelordner): `lua tools/tests/navi_router_test.lua`.
+Der Teil mit echten Gehkarten braucht `tools/fetch-libs.sh nav` und entpackt in reinem Lua
+(`tools/tests/lib/encoding.lua`), dauert also einige Sekunden.
+
 ## Voreinstellung (Admin-Addon)
 
 Die Voreinstellung legt fest, wie die Suite bei Spielern nach dem Installer aussieht. Sie
@@ -290,11 +469,12 @@ Das Admin-Addon `ForeverUI_Admin` ist nur für dich als Autor und steht in `.pkg
 
 - `/fui` oder `/foreverui`: Optionen öffnen
 - `/fui install`: Installer öffnen (startet beim ersten Login automatisch)
+- `/fui navi`: Route zum Navi-Ziel mit Ankunftszeit (`status`, `clear`, siehe Navi)
 - `/fuiadmin`: Admin-Addon öffnen (nur mit `ForeverUI_Admin`)
 
 ## Entwicklung
 
-1. Bibliotheken holen (Git Bash):
+1. Bibliotheken und die Gehkarten des Navis holen (Git Bash; `libs` bzw. `nav` holt nur eins davon):
 
    ```bash
    bash tools/fetch-libs.sh
@@ -358,4 +538,13 @@ fehlt, steht als Ergänzung in `.luacheckrc`.
 ## Offen
 
 - Exportstrings für die Profile hinterlegen. Bisher gibt es nur die BigWigs-Vorlage, noch ohne Profil.
-- Lizenz für das Projekt festlegen (`LICENSE.md`).
+- Navi Stufe 2: Ortssuche, gelernte Abfahrtszeiten, gemessene Flugzeiten, Gehkarten für echte
+  Wege in den Zonen. Die Anzeige (Pfeil, Linien, Schrittliste) ist noch nicht im Spiel getestet.
+
+## Lizenz
+
+Forever UI steht unter der **GNU General Public License, Version 3 oder später**
+(GPL-3.0-or-later), Volltext in [`LICENSE`](LICENSE). Der Packager legt eine Kopie in jeden
+Addon-Ordner des Pakets (`license-output` in `.pkgmeta`). Das Navi enthält Code und Daten aus
+Shortest Path Forever (ebenfalls GPL-3.0-or-later). Eingebettete Bibliotheken und fremde
+Quellen: [`ThirdPartyNotices.md`](ThirdPartyNotices.md).

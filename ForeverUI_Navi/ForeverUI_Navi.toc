@@ -1,0 +1,32 @@
+## Interface: 16001
+## Title: |cff3fc7ebForever|r UI |cff999999Navi|r
+## Notes: Finds the fastest route to a destination with boats, zeppelins, flights, portals and your riding or travel abilities.
+## Notes-deDE: Findet die schnellste Route zu einem Ziel mit Schiffen, Zeppelinen, Flügen, Portalen und deinen Reit- und Reisefähigkeiten.
+## Version: @project-version@
+## Dependencies: ForeverUI
+## Group: ForeverUI
+## X-License: GPL-3.0-or-later
+
+Router\Model.lua
+Router\Savings.lua
+Router\Planner.lua
+Router\LegPoints.lua
+NavData.lua
+Router\PathGrid.lua
+Router\Path.lua
+Router\PathJobs.lua
+Router\WalkSearch.lua
+Guide.lua
+Profile.lua
+Transit.lua
+Context.lua
+Navi.lua
+Route.lua
+QuestTargets.lua
+UI\Display.lua
+UI\Arrow.lua
+UI\MapLines.lua
+UI\Minimap.lua
+UI\Steps.lua
+UI\Search.lua
+NaviOptions.lua
