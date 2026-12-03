@@ -333,12 +333,27 @@ Ordner `ForeverUI_<Name>/` mit TOC (`## Dependencies: ForeverUI`, `## Group: For
 anlegen, darin `ForeverUI:NewSuiteModule("<Name>")` aufrufen und den Ordner unter
 `move-folders` in `.pkgmeta` ergänzen.
 
-## Release
+## CI und Release
 
-Ein Git-Tag `v*` startet `.github/workflows/release.yml`: Der BigWigs-Packager baut die
-Zip und hängt sie an ein GitHub-Release. Für CurseForge und Wago zusätzlich
-`X-Curse-Project-ID` / `X-Wago-ID` in `ForeverUI/ForeverUI.toc` setzen und die Secrets
-`CF_API_KEY` / `WAGO_API_TOKEN` im Repo hinterlegen.
+CI-Standard WoW (GitHub-hosted Runner, ein neuer Lauf bricht den laufenden ab):
+
+| Ereignis | Was passiert |
+| --- | --- |
+| PR gegen `dev` oder `main`, Push auf `dev`/`main` | `.github/workflows/ci.yml`: luacheck mit den WoW-Globals, TOC-Check (`## Interface` gesetzt, `## Version` vorhanden), Offline-Tests aus `tools/tests/`, Testpaket per BigWigs-Packager als Artefakt des Laufs |
+| Tag `v*` auf `main` | `.github/workflows/release.yml`: TOC-Check gegen den Tag, Packager baut die Zip mit den Bibliotheken aus `.pkgmeta` und legt ein GitHub-Release mit dem Abschnitt aus `CHANGELOG.md` an |
+
+Feature-PRs gehen nach `dev`, `main` bekommt nur PRs aus `dev`. Uploads zu CurseForge oder Wago
+gibt es nicht. Lokal prüfen:
+
+```bash
+luacheck .
+python tools/check-toc.py
+```
+
+Die WoW-Globals für luacheck stehen in `tools/luacheck/wow_globals.lua` (aus
+[Ketho/BlizzardInterfaceResources](https://github.com/Ketho/BlizzardInterfaceResources), Branch
+`forever`). Neu erzeugen mit `python tools/luacheck/update-wow-globals.py --branch forever`; was dort
+fehlt, steht als Ergänzung in `.luacheckrc`.
 
 ## Offen
 
