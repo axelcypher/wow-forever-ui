@@ -630,3 +630,7 @@ L["A search field on the world map finds zones, cities, flight masters, dungeon 
 L["Quest menu entries"] = "Einträge im Questmenü"
 L["Adds \"Navigate to objective\" and \"Navigate to turn-in\" to the right-click menus of the quest log and the objective tracker."] = "Ergänzt „Zum Ziel navigieren“ und „Zur Abgabe navigieren“ in den Rechtsklick-Menüs von Questlog und Zielverfolgung."
 L["Destination floor: %.1f yards (below ground, chosen on the walking map)"] = "Stockwerk des Ziels: %.1f Yards (unter dem Gelände, auf der Gehkarte gewählt)"
+
+-- Totemleiste (ForeverUI_Extras/Features/TotemBarOnTop.lua)
+L["Totem bar on top"] = "Totemleiste im Vordergrund"
+L["Raises the shaman totem bar above other windows, e.g. the frames of healing addons."] = "Hebt die Totemleiste der Schamanen über andere Fenster, z. B. die Rahmen von Heil-Addons."

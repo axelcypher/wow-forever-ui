@@ -12,7 +12,7 @@ beliebte Addons wie BigWigs einspielt.
 | `ForeverUI_Options/` | Inhalt des Optionsfensters, `LoadOnDemand`, lädt erst bei `/fui` |
 | `ForeverUI_Skins/` | Modul „Skins“: passt fremde Addons optisch an, wenn sie geladen sind |
 | `ForeverUI_Fader/` | Modul „Sichtbarkeit“: blendet Blizzard- und Addon-Fenster je nach Situation weich ein und aus |
-| `ForeverUI_Extras/` | Modul „Extras“: ergänzt bestehende UI-Elemente, z. B. Mikromenü-Knöpfe für die Optionen und DungeonJournal, Hintergründe für Aktionsleisten, Aufsitz-Knopf, neue Zauberränge auf die Aktionsleisten übernehmen |
+| `ForeverUI_Extras/` | Modul „Extras“: ergänzt bestehende UI-Elemente, z. B. Mikromenü-Knöpfe für die Optionen und DungeonJournal, Hintergründe für Aktionsleisten, Aufsitz-Knopf, neue Zauberränge auf die Aktionsleisten übernehmen, Totemleiste im Vordergrund |
 | `ForeverUI_Bars/` | Modul „Leisten“: 1:1-Kopien von Erfahrungs-, Zusatz- und Zauberleiste, frei verschiebbar |
 | `ForeverUI_DamageMeter/` | Modul „Schadensmeter“: Kopfzeile unter den Balken, Liste wächst nach oben |
 | `ForeverUI_Blocks/` | Modul „Blöcke“: fasst mehrere UI-Elemente zu Blöcken zusammen, die sich als Ganzes verschieben |
@@ -255,6 +255,15 @@ Rängen desselben Zaubers. Einstellung „Wenn ein neuer Rang gelernt wird“: *
 im Kampf gelernte Ränge werden danach abgefragt, „Ersetzen“ im Kampf greift nach dem Kampf.
 Ersetzt werden nur Plätze, die noch den alten Rang tragen (Aktionsplätze 1–120 und 145–180,
 nicht die Begleiterleiste). Code: `ForeverUI_Extras/Features/SpellRankUpdate.lua`.
+
+## Totemleiste im Vordergrund
+
+Blizzards Totemleiste der Schamanen (`MultiCastActionBarFrame`, Knöpfe `MultiCastActionButton1..n`)
+liegt in Strata MEDIUM und wird dort von anderen Fenstern verdeckt, z. B. vom Rahmen von HealKit.
+Das Feature (Extras > Totemleiste im Vordergrund, standardmäßig an) hebt die Leiste samt Knöpfen auf
+HIGH; was schon höher liegt (Aufklappmenü), bleibt. Gesetzt wird beim Betreten der Welt, wenn die
+Leiste sich aufbaut oder einblendet, im Kampf erst danach. Ausschalten stellt die alte Strata wieder
+her. Code: `ForeverUI_Extras/Features/TotemBarOnTop.lua`.
 
 ## Schadensmeter
 
