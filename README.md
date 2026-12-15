@@ -12,14 +12,14 @@ beliebte Addons wie BigWigs einspielt.
 | `ForeverUI_Options/` | Inhalt des Optionsfensters, `LoadOnDemand`, lädt erst bei `/fui` |
 | `ForeverUI_Skins/` | Modul „Skins“: passt fremde Addons optisch an, wenn sie geladen sind |
 | `ForeverUI_Fader/` | Modul „Sichtbarkeit“: blendet Blizzard- und Addon-Fenster je nach Situation weich ein und aus |
-| `ForeverUI_Extras/` | Modul „Extras“: ergänzt bestehende UI-Elemente, z. B. Mikromenü-Knöpfe für die Optionen und DungeonJournal, Hintergründe für Aktionsleisten, Aufsitz-Knopf, neue Zauberränge auf die Aktionsleisten übernehmen |
+| `ForeverUI_Extras/` | Modul „Extras“: ergänzt bestehende UI-Elemente, z. B. Mikromenü-Knöpfe für die Optionen und DungeonJournal, Hintergründe für Aktionsleisten, Aufsitz-Knopf, neue Zauberränge auf die Aktionsleisten übernehmen, Totemleiste im Vordergrund |
 | `ForeverUI_Bars/` | Modul „Leisten“: 1:1-Kopien von Erfahrungs-, Zusatz- und Zauberleiste, frei verschiebbar |
 | `ForeverUI_DamageMeter/` | Modul „Schadensmeter“: Kopfzeile unter den Balken, Liste wächst nach oben |
 | `ForeverUI_Blocks/` | Modul „Blöcke“: fasst mehrere UI-Elemente zu Blöcken zusammen, die sich als Ganzes verschieben |
 | `ForeverUI_Auctions/` | Modul „Auktionshaus“: findet Auktionen unter dem Händler-Verkaufspreis, jeder Kauf ein eigener Klick |
 | `ForeverUI_Navi/` | Modul „Navi“: schnellste Route zu einem Ziel mit Schiffen, Zeppelinen, Flügen, Portalen und den eigenen Reit- und Reisefähigkeiten (Planer aus Shortest Path Forever) |
 | `ForeverUI_Navi_Data/` | Routendaten des Navis (aus Shortest Path Forever), `LoadOnDemand`, lädt erst beim ersten Plan |
-| `ForeverUI_Navi_Nav/` | Gehkarten des Navis für echte Fußwege (aus Shortest Path Forever, rund 23 MB, nicht im Repo: `.pkgmeta` bzw. `tools/fetch-libs.sh nav`), `LoadOnDemand` |
+| `ForeverUI_Navi_Nav/` | Gehkarten des Navis für echte Fußwege (aus Shortest Path Forever, rund 30 MB, nicht im Repo: `.pkgmeta` bzw. `tools/fetch-libs.sh nav`), `LoadOnDemand` |
 | `ForeverUI_Admin/` | Admin-Addon für den Suite-Autor: erfasst die Voreinstellung (nicht im Paket) |
 | `tools/` | Hilfsskripte für die Entwicklung (nicht im Paket) |
 
@@ -256,6 +256,15 @@ im Kampf gelernte Ränge werden danach abgefragt, „Ersetzen“ im Kampf greift
 Ersetzt werden nur Plätze, die noch den alten Rang tragen (Aktionsplätze 1–120 und 145–180,
 nicht die Begleiterleiste). Code: `ForeverUI_Extras/Features/SpellRankUpdate.lua`.
 
+## Totemleiste im Vordergrund
+
+Blizzards Totemleiste der Schamanen (`MultiCastActionBarFrame`, Knöpfe `MultiCastActionButton1..n`)
+liegt in Strata MEDIUM und wird dort von anderen Fenstern verdeckt, z. B. vom Rahmen von HealKit.
+Das Feature (Extras > Totemleiste im Vordergrund, standardmäßig an) hebt die Leiste samt Knöpfen auf
+HIGH; was schon höher liegt (Aufklappmenü), bleibt. Gesetzt wird beim Betreten der Welt, wenn die
+Leiste sich aufbaut oder einblendet, im Kampf erst danach. Ausschalten stellt die alte Strata wieder
+her. Code: `ForeverUI_Extras/Features/TotemBarOnTop.lua`.
+
 ## Schadensmeter
 
 `ForeverUI_DamageMeter` verschiebt in Blizzards eingebautem Schadensmeter die Kopfzeile an den
@@ -407,19 +416,19 @@ gedrückt ist). Beim ersten Login mit SPF erklärt ein Hinweis im Chat, wo sich 
 umstellen lassen. Mit **Anzeige von Shortest Path Forever nutzen** (nur sichtbar, wenn SPF
 geladen ist) zeichnet das Navi keinen eigenen Pfeil und keine Linien.
 
-Daten: `ForeverUI_Navi_Data` (rund 390 KB, unverändert aus SPF) liegt im Repo und lädt erst beim
+Daten: `ForeverUI_Navi_Data` (rund 470 KB, unverändert aus SPF) liegt im Repo und lädt erst beim
 ersten Plan oder am Flugmeister.
 
 **Echte Fußwege.** Die Gehkarten von SPF (Ordner `Nav/`, Kollisionskarten der Kontinente,
-rund 23 MB) liegen im nachladbaren Addon `ForeverUI_Navi_Nav`, aber **nicht im Repo**: Der
+rund 30 MB) liegen im nachladbaren Addon `ForeverUI_Navi_Nav`, aber **nicht im Repo**: Der
 Packager holt beim Release nur diesen Unterordner aus dem SPF-Repo (external
-`ForeverUI_Navi_Nav/Nav` in `.pkgmeta`, fest auf Tag `v1.43.14`), lokal holt ihn
+`ForeverUI_Navi_Nav/Nav` in `.pkgmeta`, fest auf Tag `v1.59.5`), lokal holt ihn
 `bash tools/fetch-libs.sh nav` per sparse checkout (`.gitignore`d). Toc, `Begin.lua` und
 `Register.lua` des Addons liegen im Repo. Der Wege-Router aus SPF (`ForeverUI_Navi/Router/Path*.lua`)
 sucht darauf Wege wie SPF: HPA* zwischen Kacheln, ein Raster von knapp 8 Yards darin, Linienglättung.
 Ablauf einer Route (`Router/WalkSearch.lua`): sofort eine Schätzung (Wege vom Standort und zum Ziel
 Luftlinie mal 1,3, als gerade Linie), dann lädt das Navi einmalig die Gehkarten (ein kurzer
-Ruckler, rund 23 MB Speicher), misst die Wege vom Standort und zum Ziel zu allen festen Orten
+Ruckler, rund 30 MB Speicher), misst die Wege vom Standort und zum Ziel zu allen festen Orten
 derselben Landmasse und plant damit, bis der Plan bewiesen ist; zuletzt bekommt jeder Fußweg
 seine Wegpunkte. Alles läuft in Coroutinen mit 2,5 ms je Frame (im Kampf pausiert); die Anzeige
 bekommt zweimal `RouteChanged` (Schätzung, fertige Route). Unterwegs prüft das Navi fünfmal pro

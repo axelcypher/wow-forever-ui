@@ -629,3 +629,7 @@ L["A search field on the world map finds zones, cities, flight masters, dungeon 
 L["Quest menu entries"] = true
 L["Adds \"Navigate to objective\" and \"Navigate to turn-in\" to the right-click menus of the quest log and the objective tracker."] = true
 L["Destination floor: %.1f yards (below ground, chosen on the walking map)"] = true
+
+-- Totem bar (ForeverUI_Extras/Features/TotemBarOnTop.lua)
+L["Totem bar on top"] = true
+L["Raises the shaman totem bar above other windows, e.g. the frames of healing addons."] = true

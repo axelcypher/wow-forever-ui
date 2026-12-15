@@ -1,5 +1,5 @@
 -- Forever UI Navi: Weltpunkte der Abschnitte einer Route (Flugstrecken, Schiffswege)
--- Based on Shortest Path Forever, Routing/LegPoints.lua (v1.43.14, commit 474b25427c1680b66cd42f9a3877ca13477da871),
+-- Based on Shortest Path Forever, Routing/LegPoints.lua (v1.59.5, commit 23351f059c5a6ed90fe5fe092bb488101dcf3439),
 -- https://github.com/cjber/shortest-path-forever
 -- Copyright (C) 2026 Cillian Berragan
 -- Modified for Forever UI (2026).

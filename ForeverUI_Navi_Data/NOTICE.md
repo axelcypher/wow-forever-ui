@@ -1,8 +1,8 @@
 # Forever UI Navi Data: Herkunft
 
 Die Dateien in `Data/` stammen unverändert aus **Shortest Path Forever** von Cillian Berragan
-(https://github.com/cjber/shortest-path-forever, GPL-3.0-or-later), v1.43.14, Commit
-`474b25427c1680b66cd42f9a3877ca13477da871`. Es sind Ausgaben der SPF-Generatoren
+(https://github.com/cjber/shortest-path-forever, GPL-3.0-or-later), v1.59.5, Commit
+`23351f059c5a6ed90fe5fe092bb488101dcf3439`. Es sind Ausgaben der SPF-Generatoren
 (`tools/gen_routes.py`, `tools/gen_transit.py`, `tools/bake_walks.lua`); sie werden nicht von
 Hand bearbeitet, sondern bei einem Update neu kopiert. Ihre eigenen Quellenangaben stehen im Kopf
 jeder Datei.

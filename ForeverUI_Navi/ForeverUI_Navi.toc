@@ -9,9 +9,11 @@
 
 Router\Model.lua
 Router\Savings.lua
+Router\PlanBounds.lua
 Router\Planner.lua
 Router\LegPoints.lua
 NavData.lua
+Router\PathCeiling.lua
 Router\PathGrid.lua
 Router\Path.lua
 Router\PathJobs.lua

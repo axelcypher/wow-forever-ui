@@ -2,7 +2,7 @@ local _, ns = ...
 
 --[[
 	Gehkarten des Navis: Kollisionskarten der Kontinente aus Shortest Path Forever (SPF, Ordner Nav/,
-	GPL-3.0-or-later), rund 23 MB. Sie liegen im nachladbaren Addon ForeverUI_Navi_Nav, das erst beim
+	GPL-3.0-or-later), rund 30 MB. Sie liegen im nachladbaren Addon ForeverUI_Navi_Nav, das erst beim
 	ersten Plan geladen wird (der Packager holt den Ordner per .pkgmeta, lokal tools/fetch-libs.sh nav).
 
 	Globaler Name: Die Nav-Dateien sind unverändert und schreiben in die globale Tabelle
