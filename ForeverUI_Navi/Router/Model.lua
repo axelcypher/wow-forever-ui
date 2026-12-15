@@ -1,5 +1,5 @@
 -- Forever UI Navi: Fahrplan-Arithmetik der Schiffe, Zeppeline, Aufzüge und der Tram
--- Based on Shortest Path Forever, Transport/Model.lua (v1.43.14, commit 474b25427c1680b66cd42f9a3877ca13477da871),
+-- Based on Shortest Path Forever, Transport/Model.lua (v1.59.5, commit 23351f059c5a6ed90fe5fe092bb488101dcf3439),
 -- https://github.com/cjber/shortest-path-forever
 -- Copyright (C) 2026 Cillian Berragan
 -- Modified for Forever UI (2026).
@@ -19,11 +19,29 @@ if ns.broken then
 	return
 end
 
--- Pure timetable arithmetic, free of game APIs. Times are server milliseconds; a route's `epoch` is the
+-- Timetable arithmetic uses server milliseconds. A route's `epoch` is the
 -- server time at which its loop was at 0 ms, so its phase is (now - epoch) % period.
 ---@class SPFModel
 local Model = {}
 ns.Model = Model
+
+-- Frequent Flier is a hidden passive. Its spell data gives +20% taxi speed.
+-- Live detection and timing for a character with the perk still need confirmation (#1199).
+---@return number
+function Model.FlightSpeed()
+	return C_SpellBook and C_SpellBook.IsSpellKnown(1225490) and 1.2 or 1
+end
+
+---@param path SPFTaxiPath
+---@param measured number?
+---@param speed number
+---@return number seconds, boolean? estimated
+function Model.FlightTime(path, measured, speed)
+	if measured then
+		return measured, false
+	end
+	return path.seconds / speed, speed ~= 1 or path.estimated
+end
 
 -- Samples of one ride whose phase offsets agree this closely are one boat.
 local AGREE = 8000
@@ -40,13 +58,17 @@ function Model.FormatCountdown(ms)
 	return string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
 end
 
--- The next visit of `stop` at `phase`: docked now (departIn), or arriveIn and that visit's departIn.
+-- The next visit of a stop, as of server time `at`. Companion cycles can supply
+-- measured stop offsets and periods. Local sightings use SPF's route data.
 ---@param route SPFRoute
 ---@param stop SPFStop
----@param phase number
+---@param anchor SPFAnchor
+---@param at number
 ---@return boolean docked, number? arriveIn, number departIn
-function Model.Visit(route, stop, phase)
-	local period = route.period
+function Model.VisitAt(route, stop, anchor, at)
+	local period = anchor.period or route.period
+	stop = anchor.stops and anchor.stops[stop.dock] or stop
+	local phase = (at - anchor.epoch) % period
 	local stay = (stop.depart - stop.arrive) % period
 	local since = (phase - stop.arrive) % period
 	if since < stay then
@@ -76,9 +98,14 @@ end
 ---@param route SPFRoute
 ---@param from SPFStop
 ---@param to SPFStop
+---@param anchor? SPFAnchor
 ---@return number
-function Model.RideTime(route, from, to)
-	return (to.arrive - from.depart) % route.period
+function Model.RideTime(route, from, to, anchor)
+	local stops = anchor and anchor.stops
+	if stops then
+		from, to = stops[from.dock] or from, stops[to.dock] or to
+	end
+	return (to.arrive - from.depart) % (anchor and anchor.period or route.period)
 end
 
 -- Every phase at which the route passes within NEAR yards of (map, x, y) while moving. A docked boat is

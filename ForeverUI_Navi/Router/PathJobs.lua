@@ -1,5 +1,5 @@
 -- Forever UI Navi: Wegesuchen in Coroutinen mit Zeitbudget je Frame
--- Based on Shortest Path Forever, Routing/PathJobs.lua (v1.43.14, commit 474b25427c1680b66cd42f9a3877ca13477da871),
+-- Based on Shortest Path Forever, Routing/PathJobs.lua (v1.59.5, commit 23351f059c5a6ed90fe5fe092bb488101dcf3439),
 -- https://github.com/cjber/shortest-path-forever
 -- Copyright (C) 2026 Cillian Berragan
 -- Modified for Forever UI (2026).
@@ -27,7 +27,25 @@ local Grid, Search = ns.PathGrid, ns.PathSearch
 local clock, Deadline, Expansions = Grid.clock, Grid.Deadline, Grid.Expansions
 local start, scratch, Spare = Search.start, Search.scratch, Search.Spare
 
--- Round-robin slices share one frame budget, including callbacks that replan from newly settled costs.
+-- While a journey's search is running and no route is followed yet, the player is waiting on the first route, so a
+-- frame slices at 12 client ms (other work, such as a services panel, keeps the route budget); once a route exists
+-- it slices at Path.budget (2.5 ms), inside the 3 ms frame rule (#1080). 12 is the
+-- lowest measured value on tests/journey_bench.lua ingame that brings Stormwind to Lakeshire under 3.5 client seconds;
+-- higher values cost 3.1 to 3.4 ms worst frames without shortening it further.
+local NO_ROUTE_BUDGET = 12
+local ROUTE_BUDGET = Path.budget
+local function budget()
+	-- Specs replace Path.budget to steer slicing: a replacement is taken as written.
+	if Path.budget ~= ROUTE_BUDGET then
+		return Path.budget
+	end
+	if ns.JourneyPlan and not ns.JourneyPlan() and ns.JourneyStatus() then
+		return NO_ROUTE_BUDGET
+	end
+	return ROUTE_BUDGET
+end
+
+-- Callbacks and plans go first, then visible work, then cost searches. Each group rotates within the frame.
 local queue = {}
 local scheduled, pumped = false, false
 local pump, combatWait
@@ -109,14 +127,25 @@ pump = function()
 		return
 	end
 	local began = clock()
-	local finish = began + Path.budget
+	local limit = budget()
+	local finish = began + limit
 	repeat
-		local job = table.remove(queue, 1)
+		local index = 1
+		local first = queue[1]
+		if first and not first.front and not first.draw then
+			for i = 2, #queue do
+				if queue[i].draw then
+					index = i
+					break
+				end
+			end
+		end
+		local job = table.remove(queue, index)
 		if not job then
 			break
 		end
 		local t0 = clock()
-		Deadline(math.min(finish, t0 + (not job.front and #queue > 0 and Path.budget / 2 or Path.budget)))
+		Deadline(math.min(finish, t0 + (not job.front and #queue > 0 and limit / 2 or limit)))
 		Expansions(job.expansions or 0)
 		-- Plain jobs (callbacks, plans) have no walking search, so no search scratch to swap in.
 		local saved = not job.plain and scratch(job.scratch)
@@ -135,22 +164,18 @@ pump = function()
 			-- Cancelled from inside its own resume (a plan's answer that replaced its journey): nothing more runs.
 			Grid.Release(job)
 			job.scratch, job.co = nil, nil
-			if not ok then
-				geterrorhandler()(points)
-			end
 		elseif not ok or coroutine.status(co) == "dead" then
 			Grid.Release(job)
-			if not job.targets and not job.plain then
+			if ok and not job.targets and not job.plain then
 				Spare(job.scratch)
 			end
 			job.done, job.scratch, job.co = true, nil, nil
 			if not ok then
-				geterrorhandler()(points)
-				points, cost = nil, "error"
+				cost = "error"
 			end
 			-- A pause drops the queued answer; a batch's costs are already on the job, and this keeps why.
 			job.reason = type(cost) == "string" and cost or nil
-			if not job.cancelled then
+			if ok then
 				notify(job, job.callback, points, cost)
 			end
 		elseif points == "wait" then
@@ -167,6 +192,21 @@ pump = function()
 			end
 			if job.progress then
 				notify(job, job.progress, job.costs)
+			end
+		end
+		if not ok then
+			-- A cancelled job belongs to a search already replaced: its throw is recorded, the current search runs on.
+			local failed = (job.owner or job).onError
+			if failed then
+				ns.core.RecordError("journey search job", points)
+				if not job.cancelled then
+					failed()
+				end
+			else
+				geterrorhandler()(points)
+				if not job.cancelled then
+					notify(job, job.callback, nil, "error")
+				end
 			end
 		end
 	until clock() >= finish
@@ -200,7 +240,8 @@ end
 
 -- Search coroutine-sliced over frames between two { x, y, z } points (z optional: it picks the floor to start or end
 -- on). callback(points, cost, job) or callback(nil, reason, job): points are { map, x, y, z } from the start to the
--- goal, with points.wet the drawn yards over water. Cost is the abstract route's real running yards, not the
+-- goal, or to the reachable approach when a directed step to a known goal floor is blocked.
+-- points.wet is the drawn yards over water. Cost is the abstract route's real running yards, not the
 -- smoothed polyline length; a swum grid yard counts as the data's swim (so routes keep out of water) unless
 -- waterWalking, when water is ground. Hazards (Journey/Hazards.lua) affect which route is selected, not this cost.
 -- reason is "nodata", "outside", "offmesh", "unreachable" or "error". Returns a Cancel handle.
@@ -214,6 +255,7 @@ end
 ---@return SPFPathJob
 function Path.Find(map, from, to, callback, waterWalking, hazards, snapGoal)
 	return enqueue({
+		draw = true,
 		map = map,
 		from = from,
 		to = to,
@@ -221,6 +263,27 @@ function Path.Find(map, from, to, callback, waterWalking, hazards, snapGoal)
 		waterWalking = waterWalking,
 		hazards = hazards,
 		callback = callback,
+	})
+end
+
+-- Approximate map geometry from the entrance graph, under the same budget as the exact walk.
+---@param map number
+---@param from SPFPoint
+---@param to SPFPoint
+---@param callback fun(points: SPFWalkPoints?, reason: string?, job: SPFPathJob)
+---@param waterWalking? boolean
+---@param hazards? SPFHazards
+---@return SPFPathJob
+function Path.FindCoarse(map, from, to, callback, waterWalking, hazards)
+	return enqueue({
+		draw = true,
+		coarse = true,
+		map = map,
+		from = from,
+		to = to,
+		callback = callback,
+		waterWalking = waterWalking,
+		hazards = hazards,
 	})
 end
 
@@ -235,7 +298,7 @@ end
 ---@return SPFPathJob
 function Path.FindCost(map, from, to, callback, waterWalking, hazards)
 	local job = Path.Find(map, from, to, callback, waterWalking, hazards)
-	job.costOnly = true
+	job.costOnly, job.draw = true, nil
 	return job
 end
 
@@ -254,7 +317,7 @@ end
 ---@param callback fun(points: nil, reason: string?, job: SPFPathJob)
 ---@return SPFPathJob
 function Path.Decode(map, clusters, callback)
-	local job = enqueue({ map = map, decode = clusters, callback = callback })
+	local job = enqueue({ map = map, decode = clusters, callback = callback, draw = true })
 	job.co = coroutine.create(decode)
 	return job
 end

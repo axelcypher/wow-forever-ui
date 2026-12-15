@@ -42,10 +42,12 @@ enthält Code und Daten aus Shortest Path Forever. Die Bibliotheken werden beim 
 - **Quelle:** https://github.com/cjber/shortest-path-forever
 - **Autor:** Cillian Berragan (cjber), https://cillian.dev
 - **Lizenz:** GPL-3.0-or-later
-- **Stand:** v1.43.14, Commit `474b25427c1680b66cd42f9a3877ca13477da871`
+- **Stand:** v1.59.5, Commit `23351f059c5a6ed90fe5fe092bb488101dcf3439` (Router, Daten, Gehkarten); `Context.lua`, `Transit.lua`
+  und `WalkSearch.lua` sind nach dem Vorbild von v1.43.14 (Commit `474b25427c1680b66cd42f9a3877ca13477da871`) neu geschrieben
 - **Verwendet in:** `ForeverUI_Navi/Router/` (Planer, Fahrplan-Arithmetik, Mindestersparnis;
   der Planer ist für das Geschwindigkeitsprofil geändert; Wege-Router `PathGrid.lua`, `Path.lua`,
-  `PathJobs.lua` und `LegPoints.lua`, nur auf die eigene Kopie der Gehkarten umgestellt;
+  `PathJobs.lua`, `PathCeiling.lua` und `LegPoints.lua`, nur auf die eigene Kopie der Gehkarten umgestellt;
+  `PlanBounds.lua` unverändert;
   `WalkSearch.lua` nach dem Vorbild von SPFs Reisesuche neu geschrieben),
   `ForeverUI_Navi/Context.lua` und `ForeverUI_Navi/Transit.lua` (Teile, neu geschrieben),
   `ForeverUI_Navi_Data/Data/` (Generator-Ausgaben, unverändert) und `ForeverUI_Navi_Nav/Nav/`

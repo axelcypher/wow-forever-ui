@@ -10,13 +10,13 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 what="${1:-all}"
 
-# Gehkarten des Navis: Ordner Nav/ aus Shortest Path Forever (rund 23 MB, GPL-3.0-or-later) für das
+# Gehkarten des Navis: Ordner Nav/ aus Shortest Path Forever (rund 30 MB, GPL-3.0-or-later) für das
 # nachladbare Addon ForeverUI_Navi_Nav. Wie das external "ForeverUI_Navi_Nav/Nav" in .pkgmeta:
 # gleicher Tag, nur dieser Unterordner (sparse checkout). Ein vorhandener Stand mit gleichem Tag
 # wird nicht erneut geladen.
 fetch_nav() {
 	local nav_url="https://github.com/cjber/shortest-path-forever"
-	local nav_tag="v1.43.14"
+	local nav_tag="v1.59.5"
 	local target="$root/ForeverUI_Navi_Nav/Nav"
 	if [ -f "$target/.fui-version" ] && [ "$(cat "$target/.fui-version")" = "$nav_tag" ]; then
 		echo "Gehkarten $nav_tag sind schon da."

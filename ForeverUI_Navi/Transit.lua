@@ -180,6 +180,11 @@ end
 
 local function Known(teleport)
 	if teleport.item then
+		-- Ein Schmuckstück mit requiresEquip wirkt nur angelegt; Anlegen kostet 30 s Abklingzeit, das plant
+		-- Forever UI nicht ein. Also zählt es nur, wenn es schon angelegt ist.
+		if teleport.requiresEquip then
+			return C_Item ~= nil and C_Item.IsEquippedItem ~= nil and C_Item.IsEquippedItem(teleport.item) == true
+		end
 		return ItemCount(teleport.item) > 0
 	end
 	if C_SpellBook and C_SpellBook.IsSpellKnown then

@@ -20,13 +20,13 @@ externals:
   # Sobald es ein neueres Release gibt, auf "tag: latest" umstellen.
   ForeverUI/Libs/LibEditMode:
     url: https://github.com/p3lim-wow/LibEditMode
-  # Gehkarten des Navis: nur der Ordner Nav/ aus Shortest Path Forever (GPL-3.0-or-later, rund 23 MB),
+  # Gehkarten des Navis: nur der Ordner Nav/ aus Shortest Path Forever (GPL-3.0-or-later, rund 30 MB),
   # fest auf einen Tag (die Daten passen zum portierten Wege-Router in ForeverUI_Navi/Router). Der
   # Packager klont das Repo und kopiert nur den Unterordner nach der Repo-Adresse. Lokal:
   # tools/fetch-libs.sh nav. Toc und Übergabe (Begin.lua, Register.lua) liegen im Repo.
   ForeverUI_Navi_Nav/Nav:
     url: https://github.com/cjber/shortest-path-forever/Nav
-    tag: v1.43.14
+    tag: v1.59.5
 
 # Alle Addons der Suite landen als eigene Ordner in einer gemeinsamen Zip.
 move-folders:
