@@ -1,5 +1,5 @@
 -- Forever UI Navi: Mindestersparnis für Ruhestein und Klassenteleports
--- Based on Shortest Path Forever, Routing/Savings.lua (v1.43.14, commit 474b25427c1680b66cd42f9a3877ca13477da871),
+-- Based on Shortest Path Forever, Routing/Savings.lua (v1.59.5, commit 23351f059c5a6ed90fe5fe092bb488101dcf3439),
 -- https://github.com/cjber/shortest-path-forever
 -- Copyright (C) 2026 Cillian Berragan
 -- Modified for Forever UI (2026).
@@ -67,12 +67,53 @@ function Savings.Apply(planned, search, options)
 		else
 			withoutTeleports = true
 		end
-		-- The admissible bound can prove the saving before the full alternative settles.
+		-- The admissible bound can prove the saving before the full alternative settles. The saving is real time, so both
+		-- sides are compared on arrival, not on the charged score the search chose them by.
 		local baseline = search(withoutHearth, withoutTeleports, planned.arrive + minimum)
-		if not (baseline and baseline.arrive - planned.arrive < minimum) then
+		if not baseline then
 			break
 		end
 		planned = baseline
 	end
 	return planned, withoutHearth, withoutTeleports
+end
+
+-- Spend the allowance once on the whole itinerary, on a flight that walks less than the direct walk it replaces. The
+-- bounded search keeps the real time for connections and ETA.
+---@param walk SPFPlan?
+---@param allowance number extra minutes
+---@param search fun(cutoff: number, maxWalking: number): SPFPlan?
+---@return SPFPlan?
+function Savings.PreferFlight(walk, allowance, search)
+	if not walk or #walk.legs ~= 1 or walk.legs[1].mode ~= "walk" then
+		return nil
+	end
+	local flight = search(walk.arrive + allowance * 60000, walk.arrive - walk.legs[1].depart)
+	if flight then
+		flight.preferred = true
+		-- The competing walk still needs to settle before committing to the preference.
+		flight.needsStart = flight.needsStart or walk.needsStart
+		flight.needsGoal = flight.needsGoal or walk.needsGoal
+		for _, pending in ipairs(walk.pendingWalks) do
+			flight.pendingWalks[#flight.pendingWalks + 1] = pending
+		end
+	end
+	return flight
+end
+
+-- Explain when charging for yards in the goal zone makes a ride win over the direct walk.
+---@param plan SPFPlan
+---@param walkTime number? direct walking time with the long-walk margin, in milliseconds
+---@param now number
+---@param hazards SPFHazards?
+function Savings.RideNote(plan, walkTime, now, hazards)
+	if not hazards or not walkTime or walkTime >= plan.arrive - now or #plan.legs <= 1 then
+		return nil
+	end
+	for _, leg in ipairs(plan.legs) do
+		if leg.mode == "teleport" then
+			return nil
+		end
+	end
+	return ns.Hazards.RideNote(hazards)
 end

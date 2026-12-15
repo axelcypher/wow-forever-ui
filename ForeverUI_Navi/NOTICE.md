@@ -5,7 +5,9 @@ Das Navi baut auf **Shortest Path Forever** (SPF) auf:
 - **Projekt:** https://github.com/cjber/shortest-path-forever
 - **Autor:** Cillian Berragan (cjber), https://cillian.dev
 - **Lizenz:** GPL-3.0-or-later
-- **Übernommener Stand:** v1.43.14, Commit `474b25427c1680b66cd42f9a3877ca13477da871` (2026-11-21)
+- **Übernommener Stand:** v1.59.5, Commit `23351f059c5a6ed90fe5fe092bb488101dcf3439` (2026-12-15) für Router, Daten und Gehkarten;
+  `Context.lua`, `Transit.lua` und `WalkSearch.lua` sind nach dem Vorbild von v1.43.14, Commit
+  `474b25427c1680b66cd42f9a3877ca13477da871` (2026-11-21), neu geschrieben
 
 Danke an Cillian Berragan für den Planer und die gebackenen Daten.
 
@@ -18,16 +20,18 @@ von Cillian Berragan, GPL-Hinweis und den Änderungen.
 
 | Datei in Forever UI | Aus SPF | Änderungen |
 |---|---|---|
-| `ForeverUI_Navi/Router/Planner.lua` | `Routing/Planner.lua` | Fußwege je Kante über ein Geschwindigkeitsprofil bepreist (`options.speeds` draußen/drinnen/Schwimmen/Laufen, `options.terrainOf`, Aufsitzzeit `options.mountUp`, `options.mounted`) statt einer einzigen Laufgeschwindigkeit; Umwegfaktor `options.estimateFactor` für geschätzte Luftlinien-Wege; Zugriffe auf `ns.Path` und `ns.Hazards` abgesichert. Jede Änderung ist mit `FUI:` markiert. |
+| `ForeverUI_Navi/Router/Planner.lua` | `Routing/Planner.lua` | Fußwege je Kante über ein Geschwindigkeitsprofil bepreist (`options.speeds` draußen/drinnen/Schwimmen/Laufen, `options.terrainOf`, Aufsitzzeit `options.mountUp`, `options.mounted`) statt einer einzigen Laufgeschwindigkeit; Umwegfaktor `options.estimateFactor` für geschätzte Luftlinien-Wege; gespeicherte Kanten werden nur bei einem anderen Profil neu bepreist (`speedKey`); Zugriffe auf `ns.Path` abgesichert, `Savings.RideNote` liefert ohne Gefahrenmodell nichts. Jede Änderung ist mit `FUI:` markiert. |
 | `ForeverUI_Navi/Router/PathGrid.lua` | `Routing/PathGrid.lua` | Gehkarten aus `ns.NavData` (eigene Kopie, siehe unten) statt aus der globalen Tabelle `ShortestPathForeverPathData`; mit `FUI:` markiert |
 | `ForeverUI_Navi/Router/Path.lua` | `Routing/Path.lua` | `Path.LowerBound` liest `ns.NavData`; mit `FUI:` markiert |
 | `ForeverUI_Navi/Router/PathJobs.lua` | `Routing/PathJobs.lua` | keine (nur Kopf) |
 | `ForeverUI_Navi/Router/LegPoints.lua` | `Routing/LegPoints.lua` | keine (nur Kopf) |
+| `ForeverUI_Navi/Router/PathCeiling.lua` | `Routing/PathCeiling.lua` | keine (nur Kopf) |
+| `ForeverUI_Navi/Router/PlanBounds.lua` | `Routing/PlanBounds.lua` | keine (nur Kopf) |
 | `ForeverUI_Navi/Router/WalkSearch.lua` | `Journey/JourneySearch.lua`, `Journey/JourneyWalks.lua` (Vorbild) | neu geschrieben und vereinfacht: Schätzung, FindMany vom Standort und vom Ziel mit Planen gegen untere Schranken bis zum Beweis, Geometrie per `Path.Find`; ohne Proben, Wechselgewinn, Gefahren, Straßen, Höhenbänder |
 | `ForeverUI_Navi/Router/Model.lua` | `Transport/Model.lua` | keine (nur Kopf) |
 | `ForeverUI_Navi/Router/Savings.lua` | `Routing/Savings.lua` | keine (nur Kopf) |
 | `ForeverUI_Navi/Context.lua` | `Core/PlanContext.lua` (Teile) | neu geschrieben: Profil statt `GetUnitSpeed`, Einstellungen Ruhestein/Teleports/Flüge meiden; ohne Fahrplan-Beobachtung, Gruppenportale, Gefahrenmodell, gemessene Flugzeiten |
-| `ForeverUI_Navi/Transit.lua` | `Transport/Taxi.lua`, `Transport/Teleports.lua` (Teile) | neu geschrieben: Lernen der Flugpunkte am Flugmeister, Bindepunkt, nutzbare Teleports; ohne Flugkarten-Linien und Ruhestein-Pin |
+| `ForeverUI_Navi/Transit.lua` | `Transport/Taxi.lua`, `Transport/Teleports.lua` (Teile) | neu geschrieben: Lernen der Flugpunkte am Flugmeister, Bindepunkt, nutzbare Teleports (Schmuckstücke mit `requiresEquip` nur angelegt); ohne Flugkarten-Linien und Ruhestein-Pin |
 | `ForeverUI_Navi_Data/Data/*.lua` | `Data/Routes.lua`, `Transports.lua`, `Taxi.lua`, `Portals.lua`, `Teleports.lua`, `Zones.lua`, `Walks.lua` | **unverändert** (Ausgaben der SPF-Generatoren, byteweise kopiert), siehe `ForeverUI_Navi_Data/NOTICE.md` |
 
 | `ForeverUI_Navi_Nav/Nav/*.lua` | `Nav/` | **unverändert**, nicht im Repo: beim Paketieren über `.pkgmeta` geholt, lokal mit `tools/fetch-libs.sh nav`; siehe `ForeverUI_Navi_Nav/NOTICE.md` |

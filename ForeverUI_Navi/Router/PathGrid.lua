@@ -1,5 +1,5 @@
 -- Forever UI Navi: Gehkarten dekodieren, Speichergrenzen, Zeitscheiben, Linienglättung (Wege-Router)
--- Based on Shortest Path Forever, Routing/PathGrid.lua (v1.43.14, commit 474b25427c1680b66cd42f9a3877ca13477da871),
+-- Based on Shortest Path Forever, Routing/PathGrid.lua (v1.59.5, commit 23351f059c5a6ed90fe5fe092bb488101dcf3439),
 -- https://github.com/cjber/shortest-path-forever
 -- Copyright (C) 2026 Cillian Berragan
 -- Modified for Forever UI (2026).
@@ -50,7 +50,7 @@ Path.clusters = 64 -- secondary count ceiling per map (at least 4)
 -- Decoded entrances/edges across all maps. A reverse search across a continent keeps a ring of clusters in use, each
 -- with its inbound lists; 4 MB held about 55 of them, and a search over most of Kalimdor rebuilt each cluster's lists
 -- about five times (#1074).
-Path.graphKB = 8192
+Path.graphKB = 16384 -- decoded entrance graphs across all maps, with their edges and road ratios
 Path.cacheKB = 24576 -- decoded grids across all maps; active corridors may exceed it
 Path.clock = debugprofilestop or function()
 	return os.clock() * 1000
@@ -175,8 +175,7 @@ local function unpackField(data, field, key)
 	return raw
 end
 
--- The client walks a slope up to 50 degrees; the bake marks the faces from 50 to 61.6 degrees as steep, and those
--- may only go downhill.
+-- Legacy formats can gate a stored step by height when either surface is steep.
 local function steepGround(valA, zA, from, valB, zB, to)
 	if valA[from + 1] ~= 3 and valB[to + 1] ~= 3 then
 		return true
@@ -220,8 +219,8 @@ local function State(map)
 			map = map,
 			C = C,
 			fmt = D.format or 1,
-			-- Format 1 carries no steep ground, so it takes the plain step and never reads a height.
-			steep = (D.format or 1) >= 3 and steepGround or (D.format == 2 and climbStep) or nil,
+			-- Only legacy formats 2 and 3 gate steps by stored height.
+			steep = D.format == 3 and steepGround or (D.format == 2 and climbStep) or nil,
 			ny = D.ny,
 			GX = D.nx * C,
 			GY = D.ny * C,
@@ -234,8 +233,9 @@ local function State(map)
 			used = {}, -- [k] = last use, for eviction
 			decoded = 0,
 			val = {}, -- [k] = node values (node + 1), false when the cluster has no data
-			moves = {}, -- [k][lc + 1] = open moves inside the cluster + 16 * the data file's step flags
+			moves = {}, -- [k][lc + 1] = outgoing mask in format 4, open moves and step flags in older formats
 			z = {}, -- [k][node + 1] = height of a walkable node
+			ceiling = {},
 			terrain = {}, -- [k][cell + 1] = the cell's ground layer, or false when it has floors over no terrain
 			at = {}, -- [k][node + 1] = a floor's local cell; [k][-(lc + 1)] = the cell's first floor node
 			links = {}, -- [k][node + 1] = { link, ... } steps besides the base grid's
@@ -251,6 +251,7 @@ local function State(map)
 			baseBuilt = {},
 			inBuilt = {}, -- [k] = true once cluster k's inbound lists are built
 			outDeg = {},
+			graphIndex = {},
 			baseDeg = {},
 			baseAdj = {},
 			baseIn = {},
@@ -274,8 +275,11 @@ end
 -- Directions of floor links: +x, -x, +y, -y, +x+y, +x-y, -x+y, -x-y.
 -- A decoded link entry at or above FREE is a step the bake's navmesh walk decided, taken as written: the steep test
 -- never judges it by stored height (#1101). It sits above every cost a record can hold (two symbols, below 4096), so
--- the cost reads floor(entry / 16384) % 8192.
+-- the cost reads floor(entry / 16384) % 4096. A costed entry with WALK is a dry walk the bake priced round a corner: a
+-- two-way step like any other, not a fall or a teleport, so a line over it is no jump.
 local FREE = 2 ^ 27
+local WALK = 2 ^ 26
+local WALK_MARK = 2048 -- added to a drop record's cost symbols when the link is a dry walk
 local DX = { [0] = 1, -1, 0, 0, 1, 1, -1, -1 }
 local DY = { [0] = 0, 0, 1, -1, 1, -1, 1, -1 }
 local OPPOSITE = { [0] = 1, 0, 3, 2, 7, 6, 5, 4 }
@@ -287,14 +291,17 @@ end
 -- The node on local cell lc for a link layer (0 the base surface, i the ith floor up, -1 the surface nearest
 -- height h), with its height gap for -1. The cluster must be decoded.
 local function surface(st, k, lc, layer, h, values, heights, floors)
-	local val, z, at = values or st.val[k], heights or st.z[k], floors or st.at[k]
-	local first = at[-(lc + 1)]
+	local val = values or st.val[k]
 	if layer == 0 then
 		return val[lc + 1] ~= 0 and lc or nil
-	elseif layer > 0 then
+	end
+	local at = floors or st.at[k]
+	local first = at[-(lc + 1)]
+	if layer > 0 then
 		local node = first and first + layer - 1
 		return node and at[node + 1] == lc and node or nil
 	end
+	local z = heights or st.z[k]
 	local best, gap
 	if val[lc + 1] ~= 0 then
 		best, gap = lc, abs(z[lc + 1] - h)
@@ -330,7 +337,7 @@ for _, layer in ipairs({ -1, 1 }) do
 		end,
 	})
 end
-for d = 0, 7 do
+for d = 0, 15 do
 	directionBits[d] = 2 ^ d
 end
 local stepLinks = linkSets[-1]
@@ -444,16 +451,18 @@ local function decodeLinks(st, k, val, z, at, links, s, pos, masks, last, lpos)
 			into[node + 1] = { entry }
 		end
 	end
-	local function link(node, dx, dy, layer, cost, both, free)
-		local flag = free and FREE or 0
+	local function link(node, dx, dy, layer, cost, both, free, target, walk)
+		local flag = (free and FREE or 0) + (walk and WALK or 0)
 		local entry = dx + 8 + 16 * (dy + 8) + 256 * (layer + 1) + 16384 * cost + flag
 		add(links, node, entry)
 		local cell = node < N and node or at[node + 1]
-		local tx, ty = floor(cell / C) + dx, cell % C + dy
-		if tx < 0 or ty < 0 or tx >= C or ty >= C then
-			return
+		if target == nil then
+			local tx, ty = floor(cell / C) + dx, cell % C + dy
+			if tx < 0 or ty < 0 or tx >= C or ty >= C then
+				return
+			end
+			target = surface(st, k, tx * C + ty, layer, z[node + 1], val, z, at)
 		end
-		local target = surface(st, k, tx * C + ty, layer, z[node + 1], val, z, at)
 		if not target then
 			return
 		end
@@ -465,49 +474,166 @@ local function decodeLinks(st, k, val, z, at, links, s, pos, masks, last, lpos)
 			add(back, node, entry)
 		end
 	end
-	for index = N + 1, last do
-		if index % 64 == 0 then
-			slice()
+	local at_step
+	if fmt >= 4 then
+		local count = num(s, pos, 3)
+		local base, node = {}, 0
+		pos = pos + 3
+		for i = 1, count do
+			if i % 64 == 0 then
+				slice()
+			end
+			local delta = B64[byte(s, pos)]
+			pos = pos + 1
+			if delta == 63 then
+				delta, pos = 63 + num(s, pos, 3), pos + 3
+			end
+			node = node + delta
+			base[i], masks[node + 1] = node, num(s, pos, 2)
+			pos = pos + 2
 		end
-		local bits = masks[index]
-		if bits then
-			local p = lpos and lpos[index]
+		local implicit = st.D.floorFormat == 1
+		local override, overrideEnd, ordinal, nextOverride = pos + 3, pos, 0, 0
+		local function advanceOverride()
+			if override >= overrideEnd then
+				nextOverride = math.huge
+				return
+			end
+			local delta = B64[byte(s, override)]
+			override = override + 1
+			if delta == 63 then
+				delta, override = 63 + num(s, override, 3), override + 3
+			end
+			nextOverride = nextOverride + delta
+		end
+		if implicit then
+			overrideEnd = override + num(s, pos, 3)
+			pos = overrideEnd
+			advanceOverride()
+		end
+		local function readLanding(from, dx, dy, p)
+			local layers = B64[byte(s, p)]
+			p = p + 1
+			if layers == 0 then
+				local n = num(s, p, 2)
+				p = p + 2
+				for _ = 1, n do
+					link(from, dx, dy, B64[byte(s, p)], 0, false)
+					p = p + 1
+				end
+			else
+				local layer = 0
+				while layers > 0 do
+					if layers % 2 == 1 then
+						link(from, dx, dy, layer, 0, false)
+					end
+					layer, layers = layer + 1, floor(layers / 2)
+				end
+			end
+			return p
+		end
+		local function directedMask(from)
+			local bits = masks[from + 1]
+			if bits == 0 then
+				return
+			end
+			local cell = from < N and from or at[from + 1]
+			local x, y = floor(cell / C), cell % C
+			for d = 0, 7 do
+				if bits % 2 == 1 then
+					local dx, dy = DX[d], DY[d]
+					local layer, landing
+					if implicit then
+						local tx, ty = x + dx, y + dy
+						if tx >= 0 and ty >= 0 and tx < C and ty < C then
+							local target = tx * C + ty
+							local first = at[-(target + 1)]
+							if from < N then
+								if first and at[first + 2] ~= target then
+									layer, landing = 1, first
+								end
+							elseif not first then
+								layer, landing = 0, val[target + 1] ~= 0 and target
+							end
+						end
+					end
+					if layer == nil then
+						pos = readLanding(from, dx, dy, pos)
+					else
+						ordinal = ordinal + 1
+						if ordinal == nextOverride then
+							override = readLanding(from, dx, dy, override)
+							advanceOverride()
+						else
+							link(from, dx, dy, layer, 0, false, nil, landing)
+						end
+					end
+				end
+				bits = floor(bits / 2)
+			end
+		end
+		for from = N, last - 1 do
+			if from % 64 == 0 then
+				slice()
+			end
+			directedMask(from)
+		end
+		for i = 1, count do
+			if i % 64 == 0 then
+				slice()
+			end
+			directedMask(base[i])
+		end
+		at_step = pos
+	else
+		local function readMask(node, bits, p)
 			for d = 0, 7 do
 				if bits % 2 == 1 then
 					local layer = -1
 					if p then
 						layer, p = B64[byte(s, p)], p + 1
 					end
-					link(index - 1, DX[d], DY[d], layer, 0, true)
+					link(node, DX[d], DY[d], layer, 0, true)
 				end
 				bits = floor(bits / 2)
 			end
+			return p
 		end
-	end
-	local steps, at_step = num(s, pos, 3), pos + 3
-	local record = 0
-	for i = 1, steps do
-		if i % 64 == 0 then
-			slice()
-		end
-		if fmt >= 3 then
-			-- a record's node is the delta from the record before it: symbol 0-62 is the delta, 63 is followed by
-			-- the delta - 63 in three symbols
-			local sym = B64[byte(s, at_step)]
-			at_step = at_step + 1
-			if sym < 63 then
-				record = record + sym
-			else
-				record, at_step = record + 63 + num(s, at_step, 3), at_step + 3
+		for index = N + 1, last do
+			if index % 64 == 0 then
+				slice()
 			end
-			local kind = B64[byte(s, at_step)]
-			link(record, DX[kind % 8], DY[kind % 8], B64[byte(s, at_step + 1)], 0, kind % 16 < 8, kind >= 16)
-			at_step = at_step + 2
-		else
-			record = num(s, at_step, 3)
-			local kind = B64[byte(s, at_step + 3)]
-			link(record, DX[kind % 8], DY[kind % 8], B64[byte(s, at_step + 4)], 0, kind % 16 < 8, kind >= 16)
-			at_step = at_step + 5
+			local bits = masks[index]
+			if bits then
+				readMask(index - 1, bits, lpos and lpos[index])
+			end
+		end
+		local steps
+		steps, at_step = num(s, pos, 3), pos + 3
+		local record = 0
+		for i = 1, steps do
+			if i % 64 == 0 then
+				slice()
+			end
+			if fmt >= 3 then
+				-- a record's node is the delta from the record before it: symbol 0-62 is the delta, 63 is followed by
+				-- the delta - 63 in three symbols
+				local sym = B64[byte(s, at_step)]
+				at_step = at_step + 1
+				if sym < 63 then
+					record = record + sym
+				else
+					record, at_step = record + 63 + num(s, at_step, 3), at_step + 3
+				end
+				local kind = B64[byte(s, at_step)]
+				link(record, DX[kind % 8], DY[kind % 8], B64[byte(s, at_step + 1)], 0, kind % 16 < 8, kind >= 16)
+				at_step = at_step + 2
+			else
+				record = num(s, at_step, 3)
+				local kind = B64[byte(s, at_step + 3)]
+				link(record, DX[kind % 8], DY[kind % 8], B64[byte(s, at_step + 4)], 0, kind % 16 < 8, kind >= 16)
+				at_step = at_step + 5
+			end
 		end
 	end
 	local drops, at_drop = num(s, at_step, 3), at_step + 3
@@ -516,15 +642,54 @@ local function decodeLinks(st, k, val, z, at, links, s, pos, masks, last, lpos)
 			slice()
 		end
 		local node = num(s, at_drop, 3)
+		-- A record's cost is whole yards, plus WALK_MARK when the bake priced a dry walk and not a fall.
+		local cost = num(s, at_drop + 6, 2)
 		link(
 			node,
 			B64[byte(s, at_drop + 3)] - 8,
 			B64[byte(s, at_drop + 4)] - 8,
 			B64[byte(s, at_drop + 5)],
-			num(s, at_drop + 6, 2),
-			false
+			cost % WALK_MARK,
+			false,
+			nil,
+			nil,
+			cost >= WALK_MARK
 		)
 		at_drop = at_drop + 8
+	end
+	if fmt >= 4 and byte(s, at_drop) == 126 then -- packed clearance planes, including upper landings
+		local planes = { stride = last, masks = string.sub(s, at_drop + 1) }
+		for p = 1, #planes.masks, 2 * last + 1 do
+			planes[byte(planes.masks, p)] = p + 1
+		end
+		links.clearancePlanes = planes
+		return back
+	end
+	if fmt >= 4 and byte(s, at_drop) == 33 then -- packed floor clearance sentinel
+		links.clearanceWet = string.sub(s, at_drop + 1, at_drop + last)
+		links.clearanceNarrow = string.sub(s, at_drop + last + 1, at_drop + 2 * last)
+		at_drop = at_drop + 2 * last + 1
+	end
+	if fmt >= 4 and at_drop <= #s then
+		local node, records = 0, 0
+		local clearance = {}
+		links.clearance = clearance
+		while at_drop <= #s do
+			if records % 64 == 0 then
+				slice()
+			end
+			records = records + 1
+			local delta = B64[byte(s, at_drop)]
+			at_drop = at_drop + 1
+			if delta == 63 then
+				delta, at_drop = 63 + num(s, at_drop, 3), at_drop + 3
+			end
+			node = node + delta
+			local code = num(s, at_drop, 2)
+			local key = node * 64 + code % 64
+			clearance[key] = (clearance[key] or 0) + directionBits[floor(code / 64)]
+			at_drop = at_drop + 2
+		end
 	end
 	return back
 end
@@ -566,8 +731,12 @@ local function decodeFloors(st, k, val, z, chunks)
 				at[-(lc + 1)] = node
 			end
 			local mask = num(s, pos + 3, 2)
-			masks[node + 1], lpos[node + 1] = mask, pos + 5
-			pos = pos + 5 + landingCount(mask)
+			masks[node + 1] = mask
+			pos = pos + 5
+			if st.fmt == 3 then
+				lpos[node + 1] = pos
+				pos = pos + landingCount(mask)
+			end
 			node = node + 1
 		end
 		return at, links, decodeLinks(st, k, val, z, at, links, s, pos, masks, node, lpos)
@@ -622,6 +791,38 @@ local function decodeFloors(st, k, val, z, chunks)
 	return at, links, nil
 end
 
+local function decodeDirectedGrid(s)
+	local val, m = {}, {}
+	local palette, count = {}, B64[byte(s, 1)]
+	for entry = 0, count - 1 do
+		palette[entry] = num(s, 2 + entry * 2, 2)
+	end
+	local n, i, valueCode, moveCode, nextSlice = 0, 2 + count * 2, 0, 0, 256
+	while i <= #s do
+		if n >= nextSlice then
+			nextSlice = nextSlice + 256
+			slice()
+		end
+		local sym = B64[byte(s, i)]
+		i = i + 1
+		if sym >= 48 then
+			for _ = 48, sym do
+				n = n + 1
+				val[n], m[n] = valueCode, moveCode
+			end
+		else
+			local code = palette[sym]
+			if sym == 47 then
+				code, i = num(s, i, 2), i + 2
+			end
+			valueCode, moveCode = floor(code / 256), code % 256
+			n = n + 1
+			val[n], m[n] = valueCode, moveCode
+		end
+	end
+	return val, m
+end
+
 local function decodeGrid(st, k)
 	Path.decodes = (Path.decodes or 0) + 1
 	local chunks = unpackField(st.D, "grid", k + 1)
@@ -639,6 +840,13 @@ local function decodeGrid(st, k)
 	if st.D.packed and st.D.packed.floor[k + 1] and not floors then
 		st.val[k] = false
 		return false
+	end
+	if st.fmt >= 4 then
+		local val, m = decodeDirectedGrid(s)
+		local z = {}
+		decodeHeights(st, val, z, height)
+		local at, links, back = decodeFloors(st, k, val, z, floors)
+		return val, m, z, at, links, back
 	end
 	local val, m = {}, {}
 	local n, valueCode, moveCode = 0, 0, 0
@@ -744,8 +952,22 @@ local function gridSize(val, at, links, back)
 	for _ in pairs(at) do
 		bytes = bytes + 64
 	end
-	for _, link in pairs(links) do
-		bytes = bytes + 128 + #link * 32
+	for node, link in pairs(links) do
+		if node == "clearancePlanes" then
+			bytes = bytes + 128 + #link.masks
+			for _ in pairs(link) do
+				bytes = bytes + 32
+			end
+		elseif type(link) == "string" then
+			bytes = bytes + 64 + #link
+		else
+			bytes = bytes + 128 + #link * 32
+			if node == "clearance" then
+				for _ in pairs(link) do
+					bytes = bytes + 64
+				end
+			end
+		end
 	end
 	for _, link in pairs(back or {}) do
 		bytes = bytes + 128 + #link * 32
@@ -757,8 +979,11 @@ local function evict(st, oldest)
 	decodedKB, decodedCount = decodedKB - st.sizes[oldest], decodedCount - 1
 	st.sizes[oldest], st.used[oldest] = nil, nil
 	st.val[oldest], st.moves[oldest], st.z[oldest], st.at[oldest], st.links[oldest] = nil, nil, nil, nil, nil
-	st.terrain[oldest] = nil
-	st.linksIn[oldest], st.road[oldest], st.roadEdges[oldest], st.roadIn[oldest] = nil, nil, nil, nil
+	st.terrain[oldest], st.ceiling[oldest] = nil, nil
+	if st.D.packed and st.D.ceiling then
+		st.D.ceiling[oldest + 1] = nil
+	end
+	st.linksIn[oldest], st.road[oldest] = nil, nil
 	st.decoded = st.decoded - 1
 end
 
@@ -859,6 +1084,20 @@ local function cellOf(st, k, node)
 end
 
 local graphKB, graphClock = 0, 0
+-- Everything derived from a cluster's graph counts toward Path.graphKB and goes with it.
+local function charge(st, k, bytes)
+	st.graphSize[k], graphKB = st.graphSize[k] + bytes / 1024, graphKB + bytes / 1024
+end
+
+-- The bytes of a Lua array filled one entry at a time: its slots double.
+local function arrayBytes(n)
+	local capacity = 1
+	while capacity < n do
+		capacity = capacity * 2
+	end
+	return 64 + capacity * 16
+end
+
 local function trimGraphs()
 	while graphKB > Path.graphKB do
 		local owner, oldest, age = nil, nil, huge
@@ -876,13 +1115,164 @@ local function trimGraphs()
 			owner.ncell[id], owner.nlayer[id], owner.ncomp[id], owner.nadj[id] = nil, nil, nil, nil
 			owner.nadjIn[id], owner.baseAdj[id], owner.baseIn[id], owner.baseDeg[id] = nil, nil, nil, nil
 		end
+		owner.graphIndex[oldest] = nil
 		owner.outDeg[oldest], owner.inBuilt[oldest], owner.baseBuilt[oldest] = nil, nil, nil
+		owner.roadEdges[oldest], owner.roadIn[oldest] = nil, nil
 		if owner.D.packed then
 			owner.D.graph[oldest + 1] = nil
 		end
 		graphKB = graphKB - owner.graphSize[oldest]
 		owner.nodes[oldest], owner.graphUsed[oldest], owner.graphSize[oldest] = nil, nil, nil
 	end
+end
+
+local function varint(s, pos)
+	local value = byte(s, pos)
+	if value < 128 then
+		return value, pos + 1
+	end
+	local total, scale = value - 128, 128
+	repeat
+		pos = pos + 1
+		value = byte(s, pos)
+		total = total + value % 128 * scale
+		scale = scale * 128
+	until value < 128
+	return total, pos + 1
+end
+
+local function signed(value)
+	local half = floor(value / 2)
+	return value % 2 == 0 and half or -half - 1
+end
+
+-- Most residuals occupy one byte. Read those directly, leaving the general
+-- varint reader for values that continue into the next byte.
+local signedByte = {}
+for value = 0, 127 do
+	signedByte[value] = signed(value)
+end
+
+local function signedVarint(s, pos)
+	local value = byte(s, pos)
+	if value < 128 then
+		return signedByte[value], pos + 1
+	end
+	value, pos = varint(s, pos)
+	return signed(value), pos
+end
+
+local function perimeterCell(place, C)
+	if place < C then
+		return place
+	elseif place < 2 * C then
+		return (C - 1) * C + place - C
+	elseif place < 3 * C - 2 then
+		return (place - 2 * C + 1) * C
+	elseif place < 4 * C - 4 then
+		return (place - 3 * C + 3) * C + C - 1
+	end
+	return place - (4 * C - 4)
+end
+
+-- Rows retain metadata and four edge-stream cursors. The byte extras advance the cursors without reading edges.
+local GRAPH_ROW = 9
+local function indexGraph(s, C)
+	local n, pos = varint(s, 1)
+	local p = {}
+	local size = 0
+	for i = 1, 12 do
+		p[i] = size
+		local length
+		length, pos = varint(s, pos)
+		size = size + length
+	end
+	for i = 1, 12 do
+		p[i] = p[i] + pos
+	end
+	local mode
+	mode, p[3] = varint(s, p[3])
+	local rows = {}
+	for i = 0, n - 1 do
+		if i % 256 == 255 then
+			slice()
+		end
+		local row = i * GRAPH_ROW
+		local place, component, degree, suffix
+		place, p[1] = varint(s, p[1])
+		rows[row + 1] = perimeterCell(place, C)
+		rows[row + 2], p[2] = varint(s, p[2])
+		component, p[3] = varint(s, p[3])
+		rows[row + 3] = component == 0 and mode or component - 1
+		degree, p[4] = varint(s, p[4])
+		suffix, p[5] = varint(s, p[5])
+		rows[row + 4], rows[row + 5] = degree, degree - suffix
+		rows[row + 6] = p[6]
+		p[6] = p[6] + degree
+		for j = 7, 9 do
+			local extra
+			rows[row + j] = p[j]
+			extra, p[j + 3] = varint(s, p[j + 3])
+			p[j] = p[j] + degree + extra
+		end
+	end
+	return rows
+end
+
+local GRAPH_DIAGONAL = sqrt(2)
+local function indexedEdges(st, k, s, rows, row, roads, out, wanted)
+	local base = rows[row + 5]
+	local count = roads == false and base or rows[row + 4]
+	local offsets, targets, walking, swimming = rows[row + 6], rows[row + 7], rows[row + 8], rows[row + 9]
+	local cell, C, cs = rows[row + 1], st.C, st.cs
+	local x, y = floor(cell / C), cell % C
+	local ordinal = row / GRAPH_ROW
+	local localTarget, previous = ordinal, nil
+	local used = 0
+	for e = 0, count - 1 do
+		if e == base then
+			localTarget, previous = ordinal, nil
+		end
+		local offset = byte(s, offsets + e)
+		if wanted == nil or offset == wanted then
+			local target, walk, swim
+			target, targets = signedVarint(s, targets)
+			walk, walking = signedVarint(s, walking)
+			swim, swimming = signedVarint(s, swimming)
+			local destCluster = k
+			local distance
+			if offset == 4 then
+				target = target + localTarget
+				localTarget = target
+				local dest = rows[target * GRAPH_ROW + 1]
+				local tx, ty = abs(floor(dest / C) - x), abs(dest % C - y)
+				distance = max(tx, ty) + (GRAPH_DIAGONAL - 1) * min(tx, ty)
+			else
+				previous = previous or {}
+				target = target + (previous[offset] or 0)
+				previous[offset] = target
+				local dx, dy = floor(offset / 3) - 1, offset % 3 - 1
+				destCluster = k + dx * st.ny + dy
+				distance = dx ~= 0 and dy ~= 0 and GRAPH_DIAGONAL or 1
+			end
+			walk = floor(distance * cs + 0.5) + walk
+			out[used + 1], out[used + 2], out[used + 3] = destCluster * 4096 + target, walk + swim, walk
+			used = used + 3
+		else
+			-- A reverse build only needs edges into one cluster. The other
+			-- clusters have independent target deltas and need only be skipped.
+			repeat
+				targets = targets + 1
+			until byte(s, targets - 1) < 128
+			repeat
+				walking = walking + 1
+			until byte(s, walking - 1) < 128
+			repeat
+				swimming = swimming + 1
+			until byte(s, swimming - 1) < 128
+		end
+	end
+	return used
 end
 
 local function decodeGraph(st, k)
@@ -903,32 +1293,43 @@ local function decodeGraph(st, k)
 	-- Built aside and published whole: the loops pause at the frame budget, and another job running meanwhile must
 	-- never find the cluster half decoded.
 	local s = chunks
-	local n, pos = num(s, 1, 2), 3
-	local degree = {}
-	local width, step = st.D.degreeWidth or 1, 6 + (st.D.degreeWidth or 1) + (st.D.baseDegreeWidth or 0)
-	for i = 0, n - 1 do
-		if i % 512 == 511 then
-			slice()
+	local n, index
+	local degree, adj = {}, {}
+	if st.D.graphFormat == 1 then
+		index = indexGraph(s, st.C)
+		n = #index / GRAPH_ROW
+	else
+		local pos
+		n, pos = num(s, 1, 2), 3
+		local width, step = st.D.degreeWidth or 1, 6 + (st.D.degreeWidth or 1) + (st.D.baseDegreeWidth or 0)
+		for i = 0, n - 1 do
+			if i % 512 == 511 then
+				slice()
+			end
+			degree[i + 1] = num(s, pos + 6, width)
+			pos = pos + step
 		end
-		ids[i + 1] = k * 4096 + i
-		degree[i + 1] = num(s, pos + 6, width)
-		pos = pos + step
-	end
-	local adj = {}
-	for i = 1, n do
-		if i % 512 == 0 then
-			slice()
+		for i = 1, n do
+			if i % 512 == 0 then
+				slice()
+			end
+			adj[i] = pos
+			pos = pos + degree[i] * 7
 		end
-		adj[i] = pos
-		pos = pos + degree[i] * 7
 	end
 	if st.nodes[k] then
 		return st.nodes[k]
 	end
 	for i = 1, n do
-		st.nadj[ids[i]] = adj[i]
+		local id = k * 4096 + i - 1
+		ids[i] = id
+		st.nadj[id] = adj[i] or (i - 1) * GRAPH_ROW
+		if index then
+			local row = (i - 1) * GRAPH_ROW
+			degree[i], st.baseDeg[id] = index[row + 4], index[row + 5]
+		end
 	end
-	st.nodes[k], st.outDeg[k] = ids, degree
+	st.nodes[k], st.outDeg[k], st.graphIndex[k] = ids, degree, index
 	st.graphSize[k] = (n * 288 + 128 + (st.D.packed and #s or 0)) / 1024
 	graphKB = graphKB + st.graphSize[k]
 	return ids
@@ -944,6 +1345,15 @@ local function nodesOf(st, k)
 end
 
 local function metadata(st, id)
+	if st.D.graphFormat == 1 then
+		local k = floor(id / 4096)
+		nodesOf(st, k)
+		local rows, row = st.graphIndex[k], id % 4096 * GRAPH_ROW
+		if rows then
+			return rows[row + 1], rows[row + 2], rows[row + 3]
+		end
+		return nil
+	end
 	if st.ncell[id] == nil then
 		-- A packed map keeps its graph compressed until asked for: read the field, never the raw table (#897).
 		local field, pos =
@@ -990,25 +1400,24 @@ local function edgesAt(st, id, roads)
 		local degree = st.outDeg[k]
 		adj = {}
 		local count = roads == false and st.baseDeg[id] or degree[id % 4096 + 1]
-		for e = 1, count do
-			local offset = B64[byte(s, pos)]
-			local target = k + (floor(offset / 3) - 1) * st.ny + offset % 3 - 1
-			adj[e * 3 - 2] = target * 4096 + num(s, pos + 1, 2)
-			adj[e * 3 - 1] = num(s, pos + 3, 2)
-			adj[e * 3] = num(s, pos + 5, 2)
-			pos = pos + 7
+		if st.D.graphFormat == 1 then
+			indexedEdges(st, k, s, st.graphIndex[k], pos, roads, adj)
+		else
+			for e = 1, count do
+				local offset = B64[byte(s, pos)]
+				local target = k + (floor(offset / 3) - 1) * st.ny + offset % 3 - 1
+				adj[e * 3 - 2] = target * 4096 + num(s, pos + 1, 2)
+				adj[e * 3 - 1] = num(s, pos + 3, 2)
+				adj[e * 3] = num(s, pos + 5, 2)
+				pos = pos + 7
+			end
 		end
 		if roads == false and st.baseDeg[id] and count < degree[id % 4096 + 1] then
 			st.baseAdj[id] = adj
 		else
 			st.nadj[id] = adj
 		end
-		local capacity = 1
-		while capacity < #adj do
-			capacity = capacity * 2
-		end
-		local size = (64 + capacity * 16) / 1024
-		st.graphSize[k], graphKB = st.graphSize[k] + size, graphKB + size
+		charge(st, k, arrayBytes(#adj))
 	end
 	return adj
 end
@@ -1021,6 +1430,7 @@ local function buildInbound(st, k, roads)
 	local ny = st.ny
 	local kx, ky = floor(k / ny), k % ny
 	local into = {}
+	local scratch = {}
 	for dx = -1, 1 do
 		for dy = -1, 1 do
 			local nx, nyc = kx + dx, ky + dy
@@ -1029,7 +1439,44 @@ local function buildInbound(st, k, roads)
 				and nx < st.D.nx
 				and nyc < ny
 				and unpackField(st.D, "graph", nx * ny + nyc + 1)
-			if s then
+			if s and st.D.graphFormat == 1 then
+				local from = nx * ny + nyc
+				local rows = st.graphIndex[from] or indexGraph(s, st.C)
+				local wanted = (1 - dx) * 3 + 1 - dy
+				local direction = string.char(wanted)
+				local match = 0
+				for row = 0, #rows - 1, GRAPH_ROW do
+					local first = rows[row + 6]
+					local degree = roads == false and rows[row + 5] or rows[row + 4]
+					if match < first then
+						match = s:find(direction, first, true) or huge
+					end
+					if match < first + degree then
+						local source = from * 4096 + row / GRAPH_ROW
+						local out = roads == false and st.baseAdj[source] or st.nadj[source]
+						local count = degree * 3
+						if type(out) ~= "table" then
+							out = scratch
+							count = indexedEdges(st, from, s, rows, row, roads, scratch, wanted)
+						end
+						for i = 1, count, 3 do
+							local target = out[i]
+							if floor(target / 4096) == k then
+								local list = into[target]
+								if not list then
+									list = {}
+									into[target] = list
+								end
+								local at = #list
+								list[at + 1], list[at + 2], list[at + 3] = source, out[i + 1], out[i + 2]
+							end
+						end
+					end
+					if row % (GRAPH_ROW * 16) == 0 then
+						slice()
+					end
+				end
+			elseif s then
 				local n, pos = num(s, 1, 2), 3
 				local degrees, bases, left = {}, {}, 256
 				for i = 0, n - 1 do
@@ -1066,6 +1513,9 @@ local function buildInbound(st, k, roads)
 			end
 		end
 	end
+	-- Another search may have released the cluster's graph while this one paused: lists published without it would
+	-- stay for good and hold their share of the budget.
+	nodesOf(st, k)
 	local bytes = 0
 	for id, list in pairs(into) do
 		if roads == false then
@@ -1075,9 +1525,7 @@ local function buildInbound(st, k, roads)
 		end
 		bytes = bytes + 64 + #list * 16
 	end
-	local size = bytes / 1024
-	st.graphSize[k] = (st.graphSize[k] or 0) + size
-	graphKB = graphKB + size
+	charge(st, k, bytes)
 	if roads == false then
 		st.baseBuilt[k] = true
 	else
@@ -1099,13 +1547,7 @@ local function adjacent(st, id, roads)
 			list[i] = adj[i]
 		end
 		st.baseAdj[id] = list
-		local k = floor(id / 4096)
-		local capacity = 1
-		while capacity < #list do
-			capacity = capacity * 2
-		end
-		local size = (64 + capacity * 16) / 1024
-		st.graphSize[k], graphKB = st.graphSize[k] + size, graphKB + size
+		charge(st, floor(id / 4096), arrayBytes(#list))
 	end
 	return st.baseAdj[id]
 end
@@ -1257,20 +1699,25 @@ local function roadEdges(st, id)
 	local k = floor(id / 4096)
 	local data = st.roadEdges[k]
 	if not data then
+		nodesOf(st, k)
+		-- Edge offsets come from the degrees: no entrance's edges are decoded to find another's ratios.
 		data = { ratios = decodeRoadEdges(st, k), at = {}, byId = {} }
-		local offset = 0
-		for _, node in ipairs(nodesOf(st, k)) do
-			data.at[node] = offset
-			offset = offset + #adjacent(st, node) / 3
+		local degree, offset = st.outDeg[k], 0
+		for i = 1, degree and #degree or 0 do
+			data.at[i] = offset
+			offset = offset + degree[i]
 		end
-		st.roadEdges[k] = data
+		if degree then
+			st.roadEdges[k] = data
+			charge(st, k, arrayBytes(#data.ratios) + arrayBytes(#data.at))
+		end
 	end
 	local cached = data.byId[id]
 	if cached then
 		return cached
 	end
 	local adj = adjacent(st, id)
-	local base = data.at[id] or 0
+	local base = data.at[id % 4096 + 1] or 0
 	local r = {}
 	for e = 1, #adj / 3 do
 		local j = (base + e) * 4
@@ -1279,7 +1726,11 @@ local function roadEdges(st, id)
 		r[e * 4 - 1] = data.ratios[j - 1] or OFFROAD
 		r[e * 4] = data.ratios[j] or 1
 	end
-	data.byId[id] = r
+	-- Reading the edges may have released the cluster's graph, and these ratios with it.
+	if st.roadEdges[k] == data then
+		data.byId[id] = r
+		charge(st, k, 64 + arrayBytes(#r))
+	end
 	return r
 end
 
@@ -1289,13 +1740,8 @@ end
 local function roadEdgesIn(st, id)
 	local k = floor(id / 4096)
 	local data = st.roadIn[k]
-	if not data then
-		data = { byId = {} }
-		st.roadIn[k] = data
-	end
-	local cached = data.byId[id]
-	if cached then
-		return cached
+	if data and data[id] then
+		return data[id]
 	end
 	local into = preceding(st, id)
 	local r = {}
@@ -1316,7 +1762,15 @@ local function roadEdgesIn(st, id)
 		r[e * 4 - 1] = ratios and ratios[j - 1] or OFFROAD
 		r[e * 4] = ratios and ratios[j] or 1
 	end
-	data.byId[id] = r
+	if st.graphSize[k] then
+		data = st.roadIn[k]
+		if not data then
+			data = {}
+			st.roadIn[k] = data
+		end
+		data[id] = r
+		charge(st, k, 64 + arrayBytes(#r))
+	end
 	return r
 end
 
@@ -1352,6 +1806,58 @@ local function standing(st, k, lc, h)
 		return val[lc + 1] ~= 0 and lc or nil, 0
 	end
 	return surface(st, k, lc, -1, h)
+end
+
+-- Decode overhead data only for a cluster the path already holds.
+local function ceilingForNode(st, k, node)
+	if not (st.D.ceiling and st.val[k] and ns.PathCeilingAt) then
+		return nil
+	end
+	local cell = cellOf(st, k, node)
+	local layer = node == cell and 0 or node - st.at[k][-(cell + 1)] + 1
+	local entries = st.ceiling[k]
+	if not entries then
+		local data = Quiet(unpackField, st.D, "ceiling", k + 1)
+		entries = data and Quiet(ns.DecodePathCeilings, data) or {}
+		st.ceiling[k] = entries
+	end
+	return ns.PathCeilingAt(entries, cell, layer)
+end
+
+-- Read the overhead surface of the nearest walkable layer in an already decoded cell.
+---@param map number
+---@param x number
+---@param y number
+---@param z number
+---@return number? height
+---@return "terrain"|"structure"|nil kind
+---@return number? structureHeight if terrain and structure both cover the layer
+local function ceiling(map, x, y, z)
+	local st = states[map]
+	if not st or not st.D.ceiling then
+		return nil
+	end
+	local k, lc = locate(st, x, y)
+	if not k or not lc or not st.val[k] then
+		return nil
+	end
+	local node = surface(st, k, lc, -1, z)
+	if node then
+		return ceilingForNode(st, k, node)
+	end
+	return nil
+end
+
+---@return number? depth
+local function terrainDepth(st, k, node)
+	local height, kind = ceilingForNode(st, k, node)
+	if height and kind == "terrain" then
+		local depth = height - st.z[k][node + 1]
+		if depth > 0 then
+			return depth
+		end
+	end
+	return nil
 end
 
 -- How a point at height z stands against its cell's ground: "up" above it, "down" below it, nil on it. The point
@@ -1555,7 +2061,31 @@ end
 -- index 1, and the count is returned. One step can land on several surfaces (a stair beside the drop off its side),
 -- and a caller following a walk keeps them all: the first alone can be another floor than the walk's (#1015). With
 -- outC, each landing's cost goes there too: 0 for a walked step, a drop's whole yards otherwise.
-local function neighbours(st, k, node, gx, gy, dx, dy, water, outK, outN, outC)
+local function dryBlocked(links, node, direction, layer, offCentre)
+	if links.clearancePlanes then
+		local planes = links.clearancePlanes
+		local offset = planes[layer]
+		if not offset then
+			return false
+		end
+		local bit = directionBits[direction]
+		return floor(byte(planes.masks, offset + node) / bit) % 2 == 1
+			or (offCentre and floor(byte(planes.masks, offset + node + planes.stride) / bit) % 2 == 1)
+	end
+	if layer == 0 and links.clearanceWet then
+		local bit = directionBits[direction]
+		return floor(byte(links.clearanceWet, node + 1) / bit) % 2 == 1
+			or (offCentre and floor(byte(links.clearanceNarrow, node + 1) / bit) % 2 == 1)
+	end
+	local bits = links.clearance and links.clearance[node * 64 + layer]
+	return bits
+		and (
+			floor(bits / directionBits[direction]) % 2 == 1
+			or (offCentre and floor(bits / directionBits[direction + 8]) % 2 == 1)
+		)
+end
+
+local function neighbours(st, k, node, gx, gy, dx, dy, water, outK, outN, outC, offCentre, outW)
 	local tx, ty = gx + dx, gy + dy
 	if tx < 0 or ty < 0 or tx >= st.GX or ty >= st.GY then
 		return 0
@@ -1563,37 +2093,51 @@ local function neighbours(st, k, node, gx, gy, dx, dy, water, outK, outN, outC)
 	local count = 0
 	local C = st.C
 	local tk, tlc = floor(tx / C) * st.ny + floor(ty / C), (tx % C) * C + ty % C
-	-- A zero-offset move can only be an explicit drop between layers, never an ordinary base step.
-	if node < C * C and (dx ~= 0 or dy ~= 0) then
+	-- An ordinary base step moves one cell: a zero offset, or one of more than a cell, can only be a link.
+	if node < C * C and (dx ~= 0 or dy ~= 0) and abs(dx) <= 1 and abs(dy) <= 1 then
 		local open
-		local val = tk == k and grid(st, k)
-		-- Most string-pulling steps stay on one base grid. Its decoded moves already check the
-		-- same detours; only a dry diagonal beside water needs the stricter surface checks below.
-		if
-			val
-			and (
-				water
-				or (
-					val[node + 1] ~= 2
-					and val[tlc + 1] ~= 2
-					and (dx == 0 or dy == 0 or (val[node + dx * C + 1] ~= 2 and val[node + dy + 1] ~= 2))
-				)
-			)
-		then
-			local m = st.moves[k]
-			if dy == 0 then
-				open = m[(dx > 0 and node or tlc) + 1] % 2 == 1
-			elseif dx == 0 then
-				open = m[(dy > 0 and node or tlc) + 1] % 4 >= 2
-			elseif dx == dy then
-				open = m[(dx > 0 and node or tlc) + 1] % 8 >= 4
-			else
-				open = m[(dx > 0 and node or tlc) + 1] % 16 >= 8
+		if st.fmt >= 4 and abs(dx) <= 1 and abs(dy) <= 1 then
+			local val = grid(st, k)
+			local d = DIRECTION[(dx + 1) * 3 + dy + 1]
+			local bits = d and val and st.moves[k][node + 1]
+			if val and bits and floor(bits / directionBits[d]) % 2 == 1 then
+				open = water
+					or (
+						not dryBlocked(st.links[k], node, d, 0, offCentre)
+						and val[node + 1] ~= 2
+						and value(st, tx, ty) ~= 2
+					)
 			end
-		elseif dx == 0 or dy == 0 then
-			open = stepOpen(st, gx, gy, dx, dy, water)
-		else
-			open = diagonalStep(st, gx, gy, dx, dy, water)
+		elseif st.fmt < 4 then
+			local val = tk == k and grid(st, k)
+			-- Most string-pulling steps stay on one base grid. Its decoded moves already check the
+			-- same detours; only a dry diagonal beside water needs the stricter surface checks below.
+			if
+				val
+				and (
+					water
+					or (
+						val[node + 1] ~= 2
+						and val[tlc + 1] ~= 2
+						and (dx == 0 or dy == 0 or (val[node + dx * C + 1] ~= 2 and val[node + dy + 1] ~= 2))
+					)
+				)
+			then
+				local m = st.moves[k]
+				if dy == 0 then
+					open = m[(dx > 0 and node or tlc) + 1] % 2 == 1
+				elseif dx == 0 then
+					open = m[(dy > 0 and node or tlc) + 1] % 4 >= 2
+				elseif dx == dy then
+					open = m[(dx > 0 and node or tlc) + 1] % 8 >= 4
+				else
+					open = m[(dx > 0 and node or tlc) + 1] % 16 >= 8
+				end
+			elseif dx == 0 or dy == 0 then
+				open = stepOpen(st, gx, gy, dx, dy, water)
+			else
+				open = diagonalStep(st, gx, gy, dx, dy, water)
+			end
 		end
 		if open then
 			-- The step's checks may have decoded, yielded and seen k evicted: keep k's tables, then tk's, last.
@@ -1608,11 +2152,15 @@ local function neighbours(st, k, node, gx, gy, dx, dy, water, outK, outN, outC)
 				if outC then
 					outC[1] = 0
 				end
+				if outW then
+					outW[1] = false
+				end
 			end
 		end
 	end
 	local vk = grid(st, k) --[[@as integer[] ]]
-	local zk, l = st.z[k], st.links[k][node + 1]
+	local zk, links = st.z[k], st.links[k]
+	local l = links[node + 1]
 	if not l then
 		return count
 	end
@@ -1624,14 +2172,30 @@ local function neighbours(st, k, node, gx, gy, dx, dy, water, outK, outN, outC)
 			local entry = l[e]
 			if entry % 16 - 8 == dx and floor(entry / 16) % 16 - 8 == dy then
 				local vt = grid(st, tk) --[[@as integer[] ]]
-				local v = surface(st, tk, tlc, floor(entry / 256) % 64 - 1, h)
-				if v and (water or (here ~= 2 and vt[v + 1] ~= 2)) then
+				local layer = floor(entry / 256) % 64 - 1
+				local v = surface(st, tk, tlc, layer, h)
+				local cost = floor(entry / 16384) % 4096
+				local d = cost == 0
+					and (links.clearance or links.clearanceWet or links.clearancePlanes)
+					and abs(dx) <= 1
+					and abs(dy) <= 1
+					and DIRECTION[(dx + 1) * 3 + dy + 1]
+				if
+					v
+					and (
+						water
+						or (not (d and dryBlocked(links, node, d, layer, offCentre)) and here ~= 2 and vt[v + 1] ~= 2)
+					)
+				then
 					local distance = math.sqrt((entry % 16 - 8) ^ 2 + (floor(entry / 16) % 16 - 8) ^ 2) * st.cs
 					if not steep or entry >= FREE or steep(vk, zk, node, vt, st.z[tk], v, distance) then
 						count = count + 1
 						outK[count], outN[count] = tk, v
 						if outC then
-							outC[count] = floor(entry / 16384) % 8192
+							outC[count] = cost
+						end
+						if outW then
+							outW[count] = floor(entry / WALK) % 2 == 1
 						end
 					end
 				end
@@ -1648,6 +2212,9 @@ local function neighbours(st, k, node, gx, gy, dx, dy, water, outK, outN, outC)
 						outK[count], outN[count] = tk, v
 						if outC then
 							outC[count] = 0
+						end
+						if outW then
+							outW[count] = false
 						end
 					end
 				end
@@ -1690,6 +2257,7 @@ end
 ---@field x number[] -- global cell x of each entry
 ---@field y number[] -- global cell y of each entry
 ---@field z number[] -- surface height captured during refinement
+---@field depth number[]? -- positive terrain cover for each entry on a map that records ceilings
 ---@field w number[] -- water entries up to each entry
 ---@field t number[] -- walking time up to each entry, in running yards
 ---@field k number[] -- cluster of each entry
@@ -1728,12 +2296,15 @@ end
 ---@param budget number?
 ---@return boolean
 local function sight(st, P, a, b, water, road, limit, budget, roadFactor)
+	local underground = P.depth and P.depth[a] ~= nil
 	local factor = limit and P.factor
 	local swim = P.swim or st.swim
 	local ax, ay, bx, by = P.x[a], P.y[a], P.x[b], P.y[b]
 	local dx, dy = bx - ax, by - ay
 	local sx, sy = dx > 0 and 1 or -1, dy > 0 and 1 or -1
 	local nx, ny = dx * sx, dy * sy
+	-- A shallow chord leaves the individual steps' centre lines. Narrow portals only certify those lines.
+	local offCentre = not water and st.fmt >= 4 and nx ~= 0 and ny ~= 0 and nx ~= ny
 	-- The segment's own length in yards, the fraction of it one cell boundary crosses, and how far along it the last
 	-- crossing stood.
 	local span = sqrt(dx * dx + dy * dy) * st.cs
@@ -1759,16 +2330,22 @@ local function sight(st, P, a, b, water, road, limit, budget, roadFactor)
 		end
 		local reached = 0
 		for i = 1, count do
-			for j = 1, neighbours(st, fk[i], fn[i], x, y, mx, my, water, bk, bn) do
+			for j = 1, neighbours(st, fk[i], fn[i], x, y, mx, my, water, bk, bn, nil, offCentre) do
 				local nk, nn = bk[j], bn[j]
-				if not (road and roadNode(st, nk, nn) == 0) and not (factor and factor(nk, nn) > limit) then
+				if
+					not (road and roadNode(st, nk, nn) == 0)
+					and not (factor and factor(nk, nn) > limit)
+					and (not P.depth or (terrainDepth(st, nk, nn) ~= nil) == underground)
+				then
 					local spent = fs[i]
 					if budget then
 						-- A pulled segment that leaves the road is charged the off-road preference too: a straight cut
 						-- across a field must not beat the road bend the walk took just because its own time is shorter
 						-- (#891).
-						local ratio = roadFactor and (1 + (roadFactor - 1) * (1 - roadNode(st, nk, nn))) or 1
-						spent = pace(swim, spent, (next2 - at) * span, grid(st, nk)[nn + 1] == 2, budget, ratio)
+						-- The stretch up to this crossing lies in the cell being left, so it is charged as that node.
+						local lk, ln = fk[i], fn[i]
+						local ratio = roadFactor and (1 + (roadFactor - 1) * (1 - roadNode(st, lk, ln))) or 1
+						spent = pace(swim, spent, (next2 - at) * span, grid(st, lk)[ln + 1] == 2, budget, ratio)
 					end
 					if spent then
 						reached = admit(gk, gn, gs, reached, nk, nn, spent)
@@ -1812,6 +2389,20 @@ local function bare(st, gx, gy)
 	return not at or at[-((gx % C) * C + gy % C + 1)] == nil
 end
 
+-- A single dry surface in a cluster the search or floor follower already decoded.
+local function dryCell(st, x, y)
+	if x < 0 or x >= st.GX or y < 0 or y >= st.GY then
+		return nil
+	end
+	local C = st.C
+	local k, node = floor(x / C) * st.ny + floor(y / C), (x % C) * C + y % C
+	local val = st.val[k]
+	if val and val[node + 1] == 1 and not st.at[k][-node - 1] then
+		return k, node
+	end
+end
+local sightCosts = {}
+
 -- A drawn line's end segments run off cell centres: from an endpoint itself, or to one. Walk the cells such a
 -- segment really crosses, from node of cluster k at the fractional global cell position (fx, fy) to (tx, ty),
 -- following the surface as sight does and, with a limit, refusing a cell a hazard profile charges more than the walk
@@ -1828,8 +2419,11 @@ end
 ---@param real boolean? -- measure real travel time without road preference
 ---@param wk number? -- the cluster and node wanted in the end's cell
 ---@param wn number?
+---@param sightOnly? boolean -- test only decoded single-surface ground, without slicing
+---@param keepCover? boolean -- drawing only: do not take a shortcut across a different kind of cover
 ---@return number|nil, number|boolean, number? -- reached surface or bare status, and complete connector time
-local function toward(st, P, k, node, fx, fy, tx, ty, water, limit, budget, real, wk, wn)
+local function toward(st, P, k, node, fx, fy, tx, ty, water, limit, budget, real, wk, wn, sightOnly, keepCover)
+	local underground = keepCover and terrainDepth(st, k, node) ~= nil
 	local factor = limit and P.factor
 	local roadFactor = not real and budget and P.roadFactor
 	local swim = P.swim or st.swim
@@ -1844,6 +2438,7 @@ local function toward(st, P, k, node, fx, fy, tx, ty, water, limit, budget, real
 	local span, at = sqrt(dx * dx + dy * dy) * st.cs, 0.0
 	local f = frontier(P)
 	local fk, fn, fs, gk, gn, gs, bk, bn = f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]
+	local costs = sightOnly and sightCosts or nil
 	fk[1], fn[1], fs[1] = k, node, 0.0
 	local count = 1
 	-- Once every surface's step is closed, the time of the line running on over cells with none.
@@ -1852,7 +2447,9 @@ local function toward(st, P, k, node, fx, fy, tx, ty, water, limit, budget, real
 		if x == ex and y == ey then
 			break
 		end
-		tick()
+		if not sightOnly then
+			tick()
+		end
 		local mx, my = 0, 0
 		local reached = nextX < nextY and nextX or nextY -- equal through a corner
 		if abs(nextX - nextY) < 1e-9 then -- through a corner
@@ -1870,19 +2467,40 @@ local function toward(st, P, k, node, fx, fy, tx, ty, water, limit, budget, real
 			my = 0
 		end
 		if mx ~= 0 or my ~= 0 then
+			-- neighbours can read both side cells of a diagonal. Prove all its inputs are already decoded.
+			if
+				sightOnly
+				and (
+					not dryCell(st, x + mx, y + my)
+					or mx ~= 0 and my ~= 0 and (not dryCell(st, x + mx, y) or not dryCell(st, x, y + my))
+				)
+			then
+				return nil, false
+			end
 			if reached > 1 then
 				reached = 1
 			end
+			-- Narrow steps allow a chord lying on the line through both cell centres.
+			local offCentre = not water
+				and st.fmt >= 4
+				and (abs(dx * my - dy * mx) >= 1e-9 or abs((fx - x - 0.5) * my - (fy - y - 0.5) * mx) >= 1e-9)
 			local landed, kept = false, 0
+			-- The stretch up to this crossing lies in the cell being left, so it is charged as that cell.
+			local stretch = (reached - at) * span
 			if not closed then
 				for i = 1, count do
-					for j = 1, neighbours(st, fk[i], fn[i], x, y, mx, my, water, bk, bn) do
+					local lk, ln = fk[i], fn[i]
+					for j = 1, neighbours(st, lk, ln, x, y, mx, my, water, bk, bn, costs, offCentre) do
 						landed = true
 						local nk, nn = bk[j], bn[j]
-						if not factor or factor(nk, nn) <= limit then
-							local ratio = roadFactor and (1 + (roadFactor - 1) * (1 - roadNode(st, nk, nn))) or 1
-							local wet = grid(st, nk)[nn + 1] == 2
-							local paced = pace(swim, fs[i], (reached - at) * span, wet, budget, ratio)
+						if
+							(not costs or costs[j] == 0)
+							and (not factor or factor(nk, nn) <= limit)
+							and (not keepCover or (terrainDepth(st, nk, nn) ~= nil) == underground)
+						then
+							local ratio = roadFactor and (1 + (roadFactor - 1) * (1 - roadNode(st, lk, ln))) or 1
+							local wet = grid(st, lk)[ln + 1] == 2
+							local paced = pace(swim, fs[i], stretch, wet, budget, ratio)
 							if paced then
 								kept = admit(gk, gn, gs, kept, nk, nn, paced)
 							end
@@ -1892,22 +2510,32 @@ local function toward(st, P, k, node, fx, fy, tx, ty, water, limit, budget, real
 				if landed and kept == 0 then
 					return nil, false
 				end
+				if sightOnly and not landed then
+					return nil, false
+				end
 				if landed then
 					fk, fn, fs, gk, gn, gs, count = gk, gn, gs, fk, fn, fs, kept
 				else
-					closed = fs[1]
-					for i = 2, count do
-						closed = min(closed, fs[i])
+					-- No surface steps on: the line leaves the frontier's own surfaces, each charged as itself.
+					for i = 1, count do
+						local ratio = roadFactor and (1 + (roadFactor - 1) * (1 - roadNode(st, fk[i], fn[i]))) or 1
+						local paced = pace(swim, fs[i], stretch, grid(st, fk[i])[fn[i] + 1] == 2, budget, ratio)
+						if paced and (not closed or paced < closed) then
+							closed = paced
+						end
 					end
+					if not closed then
+						return nil, false
+					end
+				end
+			else -- a cell with no surface, walked as dry ground off any road
+				closed = pace(swim, closed, stretch, false, budget, roadFactor or 1)
+				if not closed then
+					return nil, false
 				end
 			end
 			x, y = x + mx, y + my
 			if not landed then
-				local paced = pace(swim, closed, (reached - at) * span, value(st, x, y) == 2, budget, roadFactor or 1)
-				if not paced then
-					return nil, false
-				end
-				closed = paced
 				if not bare(st, x, y) then
 					return nil, false
 				end
@@ -1950,6 +2578,35 @@ local function toward(st, P, k, node, fx, fy, tx, ty, water, limit, budget, real
 	return fk[best], fn[best], bestTime
 end
 
+-- A guidance read spends at most sixteen cell crossings per line, even when a smoothed segment spans a zone.
+local SIGHT_CROSSINGS = 16
+local sightPoints = {}
+---@param map number
+---@param x number
+---@param y number
+---@param height number
+---@param point SPFPoint
+---@return boolean
+local function clearSight(map, x, y, height, point)
+	local st = states[map]
+	if not st or point.map ~= map or point.z ~= height then
+		return false
+	end
+	local fx, fy = (x - st.x0) / st.cs, (y - st.y0) / st.cs
+	local tx, ty = (point.x - st.x0) / st.cs, (point.y - st.y0) / st.cs
+	local ax, ay, bx, by = floor(fx), floor(fy), floor(tx), floor(ty)
+	if abs(bx - ax) + abs(by - ay) > SIGHT_CROSSINGS then
+		return false
+	end
+	local k, node = dryCell(st, ax, ay)
+	local tk, tn = dryCell(st, bx, by)
+	if not (k and node and tk and tn and st.z[k][node + 1] == height and st.z[tk][tn + 1] == height) then
+		return false
+	end
+	local reached, surfaceNode = toward(st, sightPoints, k, node, fx, fy, tx, ty, false, nil, nil, true, tk, tn, true)
+	return reached == tk and surfaceNode == tn
+end
+
 -- The largest factor a hazard profile charges over path entries first..last, keeping the highest limit already seen:
 -- a pulled segment may cross no cell charged more than the walk it replaces. Maxima only ever grow as an anchor's
 -- candidates advance, so a running one replaces a prefix sum, which cannot answer a range's maximum.
@@ -1981,10 +2638,36 @@ end
 ---@return number[] keep -- the entries kept
 ---@return boolean startVia -- the line runs from the start through its end entry's centre, not straight from the point
 ---@return boolean goalVia -- the same at the goal
+---@return number[] links -- links[i]: how many of the walk's first i entries are reached by a link alone
 local function smooth(st, P, ends)
 	local PX, PY, PW, PR, PT = P.x, P.y, P.w, P.r, P.t
 	local factor = P.factor
 	local n = #PX
+	-- A step the walk can only take by a link (a fall off a ledge, or a teleport) changes height with no ground between:
+	-- the player walks level to the ledge or trigger and is then at the landing. So the line keeps both ends and no
+	-- pulled segment crosses one (a chord over it would be drawn as a slope the walk never stands on). D[i]: the links
+	-- among the walk's first i steps.
+	local D, PK, PN = { 0 }, P.k, P.n
+	local depth, boundary = P.depth, { 0 }
+	local dk, dn, dc, dw = {}, {}, {}, {}
+	for i = 2, n do
+		local ak, an, bk, bn = PK[i - 1], PN[i - 1], PK[i], PN[i]
+		local gx, gy = PX[i - 1], PY[i - 1]
+		local fell, walked = false, false
+		for j = 1, neighbours(st, ak, an, gx, gy, PX[i] - gx, PY[i] - gy, true, dk, dn, dc, nil, dw) do
+			if dk[j] == bk and dn[j] == bn then
+				-- A costed link the bake marks as a dry walk is a step round a corner, not a fall or a teleport.
+				if dc[j] > 0 and not dw[j] then
+					fell = true
+				else
+					walked = true
+				end
+			end
+		end
+		D[i] = D[i - 1] + ((fell and not walked) and 1 or 0)
+		local crosses = depth and ((depth[i] == nil) ~= (depth[i - 1] == nil))
+		boundary[i] = boundary[i - 1] + (crosses and 1 or 0)
+	end
 	local keep = { 1 }
 	for i = 2, n - 1 do
 		if
@@ -1992,6 +2675,9 @@ local function smooth(st, P, ends)
 			or PY[i + 1] - PY[i] ~= PY[i] - PY[i - 1]
 			or PW[i + 1] ~= PW[i]
 			or (PR and PR[i + 1] - PR[i] ~= PR[i] - PR[i - 1])
+			or D[i + 1] ~= D[i]
+			or D[i] ~= D[i - 1]
+			or boundary[i + 1] ~= boundary[i - 1]
 		then
 			keep[#keep + 1] = i
 		end
@@ -2021,6 +2707,10 @@ local function smooth(st, P, ends)
 	local function clear(a, b)
 		slice() -- a long walk measures many segments; each is one sight, and a sight may already slice to decode
 		local p, q = at[a] or 1, at[b] or n
+		-- No pulled segment spans a drop; the drop's own step joins its consecutive ledge and landing unchecked.
+		if D[q] > D[p] or boundary[q] > boundary[p] then
+			return false
+		end
 		-- A segment from or to an end point is the one drawn from the point itself, so the end's own check is the whole
 		-- check; between entries the line runs centre to centre.
 		if not at[a] and not at[b] then
@@ -2138,7 +2828,7 @@ local function smooth(st, P, ends)
 	if n > 1 then
 		append(n)
 	end
-	return out, startVia, goalVia
+	return out, startVia, goalVia, D
 end
 
 -- The clusters around the player that Floor.lua follows the player's floor on, by map. Idle keeps them decoded; the
@@ -2192,6 +2882,12 @@ local function Idle()
 		end
 		if st.D.packed then
 			st.D.grid, st.D.height, st.D.floor = {}, {}, {}
+			-- Inbound lists read neighbours' records without decoding their graphs, outside the graph budget.
+			for key in pairs(st.D.graph) do
+				if not st.nodes[key - 1] then
+					st.D.graph[key] = nil
+				end
+			end
 		end
 	end
 	trimGraphs()
@@ -2377,6 +3073,8 @@ ns.PathGrid = {
 	locate = locate,
 	standing = standing,
 	ground = ground,
+	ceiling = ceiling,
+	terrainDepth = terrainDepth,
 	snap = snap,
 	roads = roads,
 	roadNode = roadNode,
@@ -2385,6 +3083,7 @@ ns.PathGrid = {
 	roadEdges = roadEdges,
 	roadEdgesIn = roadEdgesIn,
 	smooth = smooth,
+	Sight = clearSight,
 	climbNodes = climbNodes,
 	peak = peak,
 	toward = toward,
@@ -2405,4 +3104,5 @@ ns.PathGrid = {
 	FREE = FREE,
 	DX = DX,
 	DY = DY,
+	OPPOSITE = OPPOSITE,
 }

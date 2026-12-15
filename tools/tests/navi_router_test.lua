@@ -14,6 +14,7 @@ local ns = {}
 for _, file in ipairs({
 	"ForeverUI_Navi/Router/Model.lua",
 	"ForeverUI_Navi/Router/Savings.lua",
+	"ForeverUI_Navi/Router/PlanBounds.lua",
 	"ForeverUI_Navi/Router/Planner.lua",
 	"ForeverUI_Navi/Profile.lua",
 }) do
@@ -220,7 +221,8 @@ end
 if not loadfile("ForeverUI_Navi_Nav/Nav/Nav0.lua") then
 	print("--    Wege-Router übersprungen: Gehkarten fehlen (tools/fetch-libs.sh nav)")
 else
-	for _, file in ipairs({ "ForeverUI_Navi/Router/LegPoints.lua", "ForeverUI_Navi/Router/PathGrid.lua",
+	for _, file in ipairs({ "ForeverUI_Navi/Router/LegPoints.lua", "ForeverUI_Navi/Router/PathCeiling.lua",
+		"ForeverUI_Navi/Router/PathGrid.lua",
 		"ForeverUI_Navi/Router/Path.lua", "ForeverUI_Navi/Router/PathJobs.lua",
 		"ForeverUI_Navi/Router/WalkSearch.lua" }) do
 		assert(loadfile(file))("ForeverUI_Navi", ns)
