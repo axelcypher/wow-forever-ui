@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.1.0 (2026-12-15)
+
+Erstes Release. Alles bis hier.
 
 - CI nach dem WoW-Standard: luacheck mit WoW-Globals, TOC-Check, Testpaket als Artefakt; Release per Tag ohne Upload zu CurseForge/Wago
 - Grundgerüst der Suite: Kern (ForeverUI), Optionen (ForeverUI_Options), Skins (ForeverUI_Skins)
